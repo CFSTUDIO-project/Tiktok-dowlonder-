@@ -12,7 +12,9 @@ const state = {
   currentBlobUrl: null,
   completed: { video: false, music: false },
   progressListener: null,
-  noticeTimer: null
+  noticeTimer: null,
+  photoItems: [],
+  photoSelection: new Set()
 };
 
 const form = $("#analyzeForm");
@@ -138,12 +140,17 @@ function setPreviewSource() {
   const cover = state.media.cover || "";
   video.poster = cover;
   if (chosen) {
+    video.removeAttribute("aria-label");
+    $("#videoEmpty").textContent = "Video preview unavailable";
     video.src = mediaProxyUrl(chosen, "preview.mp4", true);
     video.load();
     $("#videoEmpty").hidden = true;
   } else {
     video.removeAttribute("src");
     video.load();
+    $("#videoEmpty").textContent = state.media.images?.length
+      ? "Photo carousel detected — choose slides below."
+      : "Video preview unavailable";
     $("#videoEmpty").hidden = false;
   }
 
@@ -156,6 +163,81 @@ function setPreviewSource() {
     audio.removeAttribute("src");
     audio.load();
   }
+}
+
+function renderPhotoGallery(data) {
+  const section = $("#photoSection");
+  const grid = $("#photoGrid");
+  const images = Array.isArray(data.images) ? data.images : [];
+  state.photoItems = images.map((url, index) => {
+    const live = (data.livePhotos || []).find(item => item.imageUrl === url) || (data.livePhotos || [])[index] || null;
+    return { url, index, motionUrl: live?.videoUrl || null };
+  });
+  state.photoSelection = new Set(state.photoItems.map(item => item.index));
+  grid.replaceChildren();
+  section.hidden = state.photoItems.length === 0;
+  if (!state.photoItems.length) return;
+
+  $("#photoTotal").textContent = state.photoItems.length + (state.photoItems.length === 1 ? " PHOTO" : " PHOTOS");
+  $("#livePhotoNote").hidden = !state.photoItems.some(item => item.motionUrl);
+
+  for (const item of state.photoItems) {
+    const tile = document.createElement("label");
+    tile.className = "photo-tile is-selected";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = true;
+    checkbox.setAttribute("aria-label", "Select slide " + (item.index + 1));
+    const image = document.createElement("img");
+    image.src = mediaProxyUrl(item.url, "slide_" + (item.index + 1) + ".jpg", true);
+    image.alt = "TikTok photo slide " + (item.index + 1);
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.addEventListener("error", () => image.classList.add("image-error"), { once: true });
+    const meta = document.createElement("div");
+    meta.className = "photo-tile-meta";
+    const number = document.createElement("span");
+    number.textContent = "SLIDE " + String(item.index + 1).padStart(2, "0");
+    const kind = document.createElement("span");
+    kind.textContent = item.motionUrl ? "PHOTO + MOTION" : "PHOTO";
+    meta.append(number, kind);
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) state.photoSelection.add(item.index);
+      else state.photoSelection.delete(item.index);
+      tile.classList.toggle("is-selected", checkbox.checked);
+      updatePhotoSelectionUI();
+    });
+    tile.append(checkbox, image, meta);
+    if (item.motionUrl) {
+      const live = document.createElement("span");
+      live.className = "live-chip";
+      live.textContent = "MOTION";
+      tile.append(live);
+    }
+    grid.append(tile);
+  }
+  updatePhotoSelectionUI();
+}
+
+function updatePhotoSelectionUI() {
+  const selected = state.photoSelection.size;
+  const total = state.photoItems.length;
+  $("#photoSelectedCount").textContent = selected.toLocaleString();
+  $("#downloadSelectedPhotos").disabled = selected === 0;
+  $("#downloadSelectedPhotos").querySelector("span").textContent =
+    selected > 1 ? "Download " + selected + " selected" : "Download selected";
+  $("#photoDownloadHint").textContent = selected
+    ? selected + " of " + total + " slides selected · " + (selected === 1 ? "single file" : "ZIP archive")
+    : "Select at least one slide to continue.";
+  $("#selectAllPhotos").textContent = selected === total ? "All selected" : "Select all";
+  $("#selectAllPhotos").disabled = selected === total;
+  $("#clearPhotoSelection").disabled = selected === 0;
+  $("#photoGrid").querySelectorAll(".photo-tile").forEach((tile, index) => {
+    const checked = state.photoSelection.has(index);
+    const checkbox = tile.querySelector("input");
+    checkbox.checked = checked;
+    tile.classList.toggle("is-selected", checked);
+  });
 }
 
 function renderMedia(data) {
@@ -196,6 +278,9 @@ function renderMedia(data) {
   $("#musicOptions").classList.toggle("has-no-audio", !data.media.music);
 
   setPreviewSource();
+  renderPhotoGallery(data);
+  const hasVideo = Boolean(data.media.standard || data.media.hd || data.media.watermarked);
+  $("#exportCard").hidden = !hasVideo && !data.media.music;
   resultSection.hidden = false;
   state.completed = { video: false, music: false };
   updateDownloadLabel();
@@ -244,7 +329,7 @@ async function analyze(url) {
   setProgress({
     title: "Analyzing the link",
     stage: "Validating TikTok URL",
-    detail: "Checking the link, then requesting video metadata from TikWM.",
+    detail: "Checking the link, then requesting media metadata from TikWM.",
     percent: null,
     stageKey: "analysis"
   });
@@ -266,8 +351,10 @@ async function analyze(url) {
   setApiStatus("API connected", true);
   setProgress({
     title: "Analysis complete",
-    stage: "Video details received",
-    detail: result.processedTime ? "TikWM response: " + result.processedTime.toFixed(2) + " seconds." : "Media metadata received.",
+    stage: "Media details received",
+    detail: result.data.images?.length
+      ? result.data.images.length + " photo slides received." + (result.processedTime ? " TikWM: " + result.processedTime.toFixed(2) + "s." : "")
+      : (result.processedTime ? "TikWM response: " + result.processedTime.toFixed(2) + " seconds." : "Media metadata received."),
     percent: 100,
     stageKey: "analysis"
   });
@@ -318,7 +405,204 @@ function saveBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
 }
 
-async function loadFFmpeg() {
+async 
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i];
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function buildZip(files) {
+  const encoder = new TextEncoder();
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+  let centralSize = 0;
+
+  for (const file of files) {
+    const name = encoder.encode(file.name);
+    const data = file.data;
+    const crc = crc32(data);
+    const local = new Uint8Array(30 + name.length);
+    const localView = new DataView(local.buffer);
+    localView.setUint32(0, 0x04034b50, true);
+    localView.setUint16(4, 20, true);
+    localView.setUint16(6, 0x0800, true);
+    localView.setUint16(8, 0, true);
+    localView.setUint32(14, crc, true);
+    localView.setUint32(18, data.length, true);
+    localView.setUint32(22, data.length, true);
+    localView.setUint16(26, name.length, true);
+    localView.setUint16(28, 0, true);
+    local.set(name, 30);
+    localParts.push(local, data);
+
+    const central = new Uint8Array(46 + name.length);
+    const centralView = new DataView(central.buffer);
+    centralView.setUint32(0, 0x02014b50, true);
+    centralView.setUint16(4, 20, true);
+    centralView.setUint16(6, 20, true);
+    centralView.setUint16(8, 0x0800, true);
+    centralView.setUint16(10, 0, true);
+    centralView.setUint32(16, crc, true);
+    centralView.setUint32(20, data.length, true);
+    centralView.setUint32(24, data.length, true);
+    centralView.setUint16(28, name.length, true);
+    centralView.setUint16(30, 0, true);
+    centralView.setUint16(32, 0, true);
+    centralView.setUint16(34, 0, true);
+    centralView.setUint16(36, 0, true);
+    centralView.setUint32(38, 0, true);
+    centralView.setUint32(42, offset, true);
+    central.set(name, 46);
+    centralParts.push(central);
+    offset += local.length + data.length;
+    centralSize += central.length;
+  }
+
+  const end = new Uint8Array(22);
+  const endView = new DataView(end.buffer);
+  endView.setUint32(0, 0x06054b50, true);
+  endView.setUint16(8, files.length, true);
+  endView.setUint16(10, files.length, true);
+  endView.setUint32(12, centralSize, true);
+  endView.setUint32(16, offset, true);
+  return new Blob([...localParts, ...centralParts, end], { type: "application/zip" });
+}
+
+function photoExtension(blob, remoteUrl) {
+  const mime = (blob.type || "").toLowerCase();
+  if (mime.includes("png")) return "png";
+  if (mime.includes("webp")) return "webp";
+  if (mime.includes("gif")) return "gif";
+  if (mime.includes("heic")) return "heic";
+  if (mime.includes("jpeg") || mime.includes("jpg")) return "jpg";
+  try {
+    const path = new URL(remoteUrl).pathname.toLowerCase();
+    const match = path.match(/\\.(jpg|jpeg|png|webp|gif|heic)$/);
+    if (match) return match[1] === "jpeg" ? "jpg" : match[1];
+  } catch {}
+  return "jpg";
+}
+
+async function downloadSelectedPhotos() {
+  if (!state.media || !state.photoSelection.size) return;
+  if (!$("#rightsConsent").checked) {
+    showNotice("Please confirm that you own this content or have permission to download it.", "error");
+    $("#rightsConsent").focus();
+    return;
+  }
+
+  const selected = state.photoItems.filter(item => state.photoSelection.has(item.index));
+  const button = $("#downloadSelectedPhotos");
+  button.disabled = true;
+  button.classList.add("is-loading");
+  button.querySelector("span").textContent = "Preparing files…";
+  const files = [];
+  const safeId = String(state.media.id || "carousel").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "carousel";
+  const totalTasks = selected.reduce((sum, item) => sum + 1 + (item.motionUrl ? 1 : 0), 0);
+  let completedTasks = 0;
+
+  try {
+    setProgress({
+      title: "Preparing selected slides",
+      stage: "Downloading selected media",
+      detail: "Files are fetched one at a time to limit memory and network spikes.",
+      percent: 0,
+      stageKey: "transfer"
+    });
+
+    for (const item of selected) {
+      const slide = String(item.index + 1).padStart(2, "0");
+      const imageBlob = await fetchBlobWithProgress(
+        mediaProxyUrl(item.url, safeId + "_slide_" + slide, false),
+        (percent, received, total) => {
+          const taskProgress = Number.isFinite(percent) ? percent : 0;
+          const overall = ((completedTasks + taskProgress / 100) / totalTasks) * 100;
+          setProgress({
+            title: "Preparing selected slides",
+            stage: "Downloading slide " + (item.index + 1),
+            detail: formatBytes(received) + (total ? " of " + formatBytes(total) : " received"),
+            percent: overall,
+            stageKey: "transfer"
+          });
+        }
+      );
+      const imageExt = photoExtension(imageBlob, item.url);
+      files.push({
+        name: safeId + "_slide_" + slide + "." + imageExt,
+        data: new Uint8Array(await imageBlob.arrayBuffer())
+      });
+      completedTasks++;
+
+      if (item.motionUrl) {
+        const motionBlob = await fetchBlobWithProgress(
+          mediaProxyUrl(item.motionUrl, safeId + "_slide_" + slide + "_motion.mp4", false),
+          (percent, received, total) => {
+            const taskProgress = Number.isFinite(percent) ? percent : 0;
+            const overall = ((completedTasks + taskProgress / 100) / totalTasks) * 100;
+            setProgress({
+              title: "Preparing selected slides",
+              stage: "Downloading motion for slide " + (item.index + 1),
+              detail: formatBytes(received) + (total ? " of " + formatBytes(total) : " received"),
+              percent: overall,
+              stageKey: "transfer"
+            });
+          }
+        );
+        files.push({
+          name: safeId + "_slide_" + slide + "_motion.mp4",
+          data: new Uint8Array(await motionBlob.arrayBuffer())
+        });
+        completedTasks++;
+      }
+    }
+
+    if (files.length === 1) {
+      const single = files[0];
+      saveBlob(new Blob([single.data]), single.name);
+      showNotice("Download started: " + single.name, "success");
+    } else {
+      setProgress({
+        title: "Creating your ZIP",
+        stage: "Packaging selected slides",
+        detail: files.length + " files are being packed locally on this device.",
+        percent: 100,
+        stageKey: "export"
+      });
+      const archive = buildZip(files);
+      const filename = "TIKDOWN_" + safeId + "_selected_slides.zip";
+      saveBlob(archive, filename);
+      showNotice("ZIP download started with " + files.length + " files.", "success");
+    }
+    setProgress({
+      title: "Export ready",
+      stage: "Files are ready to save",
+      detail: files.length + " file(s) prepared on this device.",
+      percent: 100,
+      stageKey: "export"
+    });
+  } catch (error) {
+    console.error(error);
+    showNotice(error?.message || "Could not download the selected slides.", "error");
+    setProgress({
+      title: "Photo export could not finish",
+      stage: "A media transfer failed",
+      detail: error?.message || "Unknown error",
+      percent: null,
+      stageKey: "export"
+    });
+  } finally {
+    button.disabled = state.photoSelection.size === 0;
+    button.classList.remove("is-loading");
+    updatePhotoSelectionUI();
+  }
+}
+
+function loadFFmpeg() {
   if (state.ffmpeg) return state.ffmpeg;
   if (state.ffmpegLoading) return state.ffmpegLoading;
 
@@ -595,6 +879,15 @@ $("#videoQuality").addEventListener("input", (event) => {
   updateDownloadLabel();
 });
 downloadButton.addEventListener("click", downloadCurrent);
+$("#selectAllPhotos").addEventListener("click", () => {
+  state.photoSelection = new Set(state.photoItems.map(item => item.index));
+  updatePhotoSelectionUI();
+});
+$("#clearPhotoSelection").addEventListener("click", () => {
+  state.photoSelection.clear();
+  updatePhotoSelectionUI();
+});
+$("#downloadSelectedPhotos").addEventListener("click", downloadSelectedPhotos);
 
 urlInput.addEventListener("input", () => {
   $("#clearUrl").hidden = !urlInput.value;
