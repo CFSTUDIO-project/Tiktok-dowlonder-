@@ -1,4 +1,5 @@
 const MEDIA_HOSTS = [
+  "tikwm.com",
   "tiktokcdn.com",
   "tiktokcdn-us.com",
   "tiktokcdn-eu.com",
