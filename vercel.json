@@ -1,0 +1,13 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "installCommand": "npm install",
+  "functions": {
+    "api/media.js": {
+      "maxDuration": 60
+    },
+    "api/resolve.js": {
+      "maxDuration": 30
+    }
+  }
+}
