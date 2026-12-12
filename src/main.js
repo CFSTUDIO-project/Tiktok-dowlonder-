@@ -835,6 +835,10 @@ form.addEventListener("submit", async (event) => {
   setBusy(analyzeButton, true, "Analyzing…");
   setApiStatus("Connecting…", false);
   resultSection.hidden = true;
+  $("#photoSection").hidden = true;
+  $("#photoGrid").replaceChildren();
+  state.photoItems = [];
+  state.photoSelection.clear();
   try {
     await analyze(url);
     showNotice("Video details loaded. Review the preview and choose your export.", "success");
