@@ -28,8 +28,27 @@ function safeFilename(value) {
   return cleaned || "Tiktok_downloader";
 }
 
+async function fetchAllowedMedia(remoteUrl, options) {
+  let currentUrl = remoteUrl;
+  for (let hop = 0; hop <= 3; hop += 1) {
+    const response = await fetch(currentUrl, { ...options, redirect: "manual" });
+    if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+
+    const location = response.headers.get("location");
+    await response.body?.cancel().catch(() => {});
+    if (!location || hop === 3) throw new Error("Media redirect chain is invalid.");
+
+    const nextUrl = new URL(location, currentUrl).href;
+    if (!isAllowedMediaUrl(nextUrl)) throw new Error("Media redirect host is not allowed.");
+    currentUrl = nextUrl;
+  }
+  throw new Error("Media redirect limit reached.");
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "same-origin");
 
   if (req.method !== "GET" && req.method !== "HEAD") {
     res.setHeader("Allow", "GET, HEAD");
@@ -50,7 +69,7 @@ export default async function handler(req, res) {
   if (req.headers.range) headers.range = req.headers.range;
 
   try {
-    const upstream = await fetch(remoteUrl, { method: req.method, headers });
+    const upstream = await fetchAllowedMedia(remoteUrl, { method: req.method, headers });
     if (!upstream.ok && upstream.status !== 206) {
       return res.status(upstream.status).json({ ok: false, error: "CDN menolak permintaan media." });
     }
@@ -77,7 +96,7 @@ export default async function handler(req, res) {
     }
     return res.end();
   } catch {
-    if (!res.headersSent) return res.status(502).json({ ok: false, error: "Gagal mengambil media dari CDN." });
+    if (!res.headersSent) return res.status(502).json({ ok: false, error: "Gagal mengambil media dari CDN atau redirect tidak diizinkan." });
     return res.end();
   }
 }
