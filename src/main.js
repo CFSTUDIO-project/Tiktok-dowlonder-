@@ -1007,7 +1007,7 @@ form.addEventListener("submit", async (event) => {
     });
   } finally {
     setBusy(analyzeButton, false);
-    analyzeButton.querySelector("span").textContent = "Analyze link";
+    analyzeButton.querySelector("span").textContent = limitLocked ? "Daily limit reached" : (limiterReady ? "Analyze link" : "Protection unavailable");
   }
 });
 
