@@ -462,7 +462,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 15px 0 4
 
 
 /* TIKDOWN maintenance interstitial */
-body:has(.maintenance-screen) {
+body.maintenance-mode {
   min-width: 320px;
   min-height: 100svh;
   overflow: hidden;
@@ -598,8 +598,8 @@ body:has(.maintenance-screen) {
 .gear-tiny { animation: gear-clockwise 12s linear infinite; }
 .machine-orbit { transform-box: view-box; transform-origin: 294px 190px; animation: gear-counter 48s linear infinite; }
 .machine-hammer {
-  transform-box: view-box;
-  transform-origin: 0 0;
+  transform-box: fill-box;
+  transform-origin: 60px 16px;
   animation: hammer-strike 1.65s cubic-bezier(.45,0,.3,1) infinite;
 }
 .machine-impact {
