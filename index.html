@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#101114" />
+    <meta name="description" content="A private, browser-first media utility for videos you own or are authorized to download." />
+    <title>TikTok downloader — TIKDOWN</title>
+  </head>
+  <body>
+    <div class="ambient ambient-one" aria-hidden="true"></div>
+    <div class="ambient ambient-two" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="TikTok downloader home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="brand-name">TIK<span>DOWN</span></span>
+      </a>
+      <div class="topbar-right">
+        <span class="api-indicator"><span class="status-dot"></span><span id="apiStatus">API waiting</span></span>
+        <a class="top-link" href="https://github.com/CFSTUDIO-project/Tiktok-dowlonder-" target="_blank" rel="noreferrer">Open source <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+
+    <main class="page-shell">
+      <section class="hero">
+        <div class="eyebrow"><span class="eyebrow-line"></span> CREATOR MEDIA TOOLKIT <span class="eyebrow-index">01 / 01</span></div>
+        <h1>TikTok <span>downloader</span><sup>↗</sup></h1>
+        <p class="hero-copy">Bring your own link. Preview the media. Choose the version that fits.</p>
+        <div class="hero-meta">
+          <span><span class="meta-mark">01</span> VIDEO & AUDIO</span>
+          <span><span class="meta-mark">02</span> BROWSER-SIDE EXPORT</span>
+          <span><span class="meta-mark">03</span> NO SAVED FILES</span>
+        </div>
+      </section>
+
+      <section class="workspace" aria-label="Downloader workspace">
+        <div class="input-panel panel">
+          <div class="panel-heading">
+            <div>
+              <div class="section-kicker">START HERE / 01</div>
+              <h2>Paste a video link</h2>
+            </div>
+            <span class="step-number">01</span>
+          </div>
+
+          <form id="analyzeForm" novalidate>
+            <label class="field-label" for="tiktokUrl">TIKTOK URL</label>
+            <div class="url-field">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l2-2A5 5 0 0 0 12 3.93l-1.15 1.15M14 11a5 5 0 0 0-7.07 0l-2 2A5 5 0 0 0 12 20.07l1.15-1.15"/></svg>
+              <input id="tiktokUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://www.tiktok.com/@creator/video/..." aria-describedby="urlHint" required />
+              <button id="clearUrl" class="clear-input" type="button" aria-label="Clear URL" hidden>×</button>
+            </div>
+            <p id="urlHint" class="field-hint">Public TikTok links and short links are supported by the API provider.</p>
+
+            <label class="permission-check">
+              <input id="rightsConsent" type="checkbox" />
+              <span class="custom-check" aria-hidden="true"></span>
+              <span>I own this video or have permission from the rights holder to download and edit it.</span>
+            </label>
+
+            <button class="primary-button" id="analyzeButton" type="submit">
+              <span>Analyze link</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+            </button>
+          </form>
+
+          <div class="privacy-note">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span>Media is streamed on demand. Edited exports run locally in your browser; files are not stored by this site.</span>
+          </div>
+        </div>
+
+        <aside class="side-panel">
+          <div class="side-card panel">
+            <div class="section-kicker">BUILT FOR CONTROL</div>
+            <div class="side-feature">
+              <span class="feature-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m10 8 6 4-6 4V8Z"/></svg>
+              </span>
+              <div><strong>Review before export</strong><p>Check the actual clip and its details first.</p></div>
+            </div>
+            <div class="side-divider"></div>
+            <div class="side-feature">
+              <span class="feature-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2"/><circle cx="15" cy="16" r="2"/></svg>
+              </span>
+              <div><strong>Choose your output</strong><p>Standard, HD, audio-only, or muted video.</p></div>
+            </div>
+            <div class="side-divider"></div>
+            <div class="side-feature">
+              <span class="feature-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg>
+              </span>
+              <div><strong>Real processing feedback</strong><p>Progress is based on transferred bytes or encoder events—not a timer.</p></div>
+            </div>
+          </div>
+          <div class="quota-card panel" id="quotaCard" hidden>
+            <div class="section-kicker">PROVIDER QUOTA</div>
+            <div class="quota-main"><strong id="quotaRemaining">—</strong><span>requests remaining</span></div>
+            <div class="quota-track"><span id="quotaFill"></span></div>
+            <p id="quotaReset" class="quota-caption">Quota data is provided by TikWM.</p>
+          </div>
+        </aside>
+      </section>
+
+      <section class="result-section" id="resultSection" hidden>
+        <div class="result-heading">
+          <div><div class="section-kicker">MEDIA FOUND / 02</div><h2>Review your media</h2></div>
+          <span class="result-ready"><span></span> READY TO REVIEW</span>
+        </div>
+
+        <div class="result-grid">
+          <div class="preview-card panel">
+            <div class="preview-topline"><span>LIVE PREVIEW</span><span id="durationLabel">—</span></div>
+            <div class="video-wrap" id="videoWrap">
+              <video id="videoPreview" controls playsinline preload="metadata"></video>
+              <div class="preview-empty" id="videoEmpty" hidden>Video preview unavailable</div>
+            </div>
+            <div class="audio-wrap" id="audioWrap" hidden>
+              <div class="audio-art">
+                <span class="audio-disc"><i></i><i></i><i></i><i></i><i></i></span>
+              </div>
+              <div class="audio-info"><span class="section-kicker">ORIGINAL SOUND</span><strong id="musicTitle">TikTok audio</strong><span id="musicAuthor">—</span></div>
+              <audio id="audioPreview" controls preload="metadata"></audio>
+            </div>
+            <div class="clip-info">
+              <div class="creator-avatar" id="creatorAvatar">T</div>
+              <div class="creator-lines"><strong id="creatorName">Creator</strong><span id="creatorHandle">@creator</span></div>
+              <span class="clip-id" id="clipId">ID —</span>
+            </div>
+            <p class="clip-caption" id="clipCaption">—</p>
+          </div>
+
+          <div class="export-card panel">
+            <div class="export-topline"><div class="section-kicker">OUTPUT SETTINGS / 03</div><span class="step-number">03</span></div>
+            <div class="mode-tabs" role="tablist" aria-label="Media type">
+              <button class="mode-tab active" type="button" role="tab" aria-selected="true" data-tab="video">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg> Video
+              </button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="false" data-tab="music">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> Music
+              </button>
+            </div>
+
+            <div id="videoOptions" class="option-area">
+              <div class="option-block">
+                <div class="option-heading"><span>VIDEO QUALITY</span><span class="option-hint">Choose source</span></div>
+                <div class="quality-options">
+                  <button type="button" class="quality-card selected" data-quality="standard" id="standardQuality">
+                    <span class="quality-radio"></span><strong>Standard</strong><small>Regular source</small>
+                  </button>
+                  <button type="button" class="quality-card" data-quality="hd" id="hdQuality">
+                    <span class="quality-radio"></span><strong>HD</strong><small>Higher bitrate</small><span class="hd-tag">HD</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="option-block">
+                <div class="option-heading"><span>VIDEO OPTIONS</span><span class="option-hint">Optional processing</span></div>
+                <label class="switch-row">
+                  <span><strong>Video only</strong><small>Remove the audio track</small></span>
+                  <input id="muteVideo" type="checkbox" /><i class="switch"></i>
+                </label>
+                <label class="switch-row">
+                  <span><strong>Compress video</strong><small>Re-encode in your browser</small></span>
+                  <input id="compressVideo" type="checkbox" /><i class="switch"></i>
+                </label>
+                <div class="compression-control" id="compressionControl" hidden>
+                  <div class="range-heading"><label for="videoQuality">BURY / FILE SIZE</label><strong id="videoQualityLabel">Balanced · 4/10</strong></div>
+                  <input id="videoQuality" type="range" min="1" max="10" value="4" step="1" />
+                  <div class="range-ends"><span>Smaller, blurrier</span><span>Clearer, larger</span></div>
+                  <p class="tiny-note">Lower settings reduce video bitrate and audio bitrate. Very low settings can make details and sound noticeably degraded.</p>
+                </div>
+              </div>
+            </div>
+
+            <div id="musicOptions" class="option-area" hidden>
+              <div class="option-block">
+                <div class="option-heading"><span>AUDIO EXPORT</span><span class="option-hint">MP3</span></div>
+                <div class="audio-summary"><span class="audio-summary-icon">♪</span><div><strong>Original sound</strong><small>Extracted audio from this video</small></div></div>
+                <label class="switch-row">
+                  <span><strong>Compress audio</strong><small>Re-encode to a lower MP3 bitrate</small></span>
+                  <input id="compressAudio" type="checkbox" /><i class="switch"></i>
+                </label>
+                <div id="audioBitrateControl" class="compression-control" hidden>
+                  <label class="field-label" for="audioBitrate">AUDIO BITRATE</label>
+                  <select id="audioBitrate" class="select-field">
+                    <option value="32">32 kbps · Very low</option>
+                    <option value="48">48 kbps · Low</option>
+                    <option value="64">64 kbps · Compact</option>
+                    <option value="96" selected>96 kbps · Balanced</option>
+                    <option value="128">128 kbps · Clear</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="export-footer">
+              <div class="filename-row"><span>FILE NAME</span><strong id="filenamePreview">Tiktok_downloader_•••••.mp4</strong></div>
+              <button id="downloadButton" class="download-button" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16"/></svg>
+                <span>Download video</span>
+              </button>
+              <p class="export-footnote">Downloads are for content you own or are authorized to use. Respect creator rights and platform rules.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="progress-section panel" id="progressSection" aria-live="polite" hidden>
+        <div class="progress-header"><div><div class="section-kicker">WORK IN PROGRESS</div><h3 id="progressTitle">Preparing your file</h3></div><span id="progressPercent" class="progress-percent">—</span></div>
+        <div class="progress-track"><span id="progressFill" class="progress-fill is-indeterminate"></span></div>
+        <div class="progress-meta"><span id="progressStage">Connecting to media source</span><span id="progressDetail">Waiting for response…</span></div>
+        <div id="stageList" class="stage-list">
+          <span class="stage active" data-stage="analysis"><i></i> Analyze</span>
+          <span class="stage" data-stage="transfer"><i></i> Transfer</span>
+          <span class="stage" data-stage="process"><i></i> Process</span>
+          <span class="stage" data-stage="export"><i></i> Export</span>
+        </div>
+      </section>
+
+      <div id="notice" class="notice" role="status" hidden></div>
+      <footer class="footer">
+        <span>© 2026 TIKDOWN / CFSTUDIO</span>
+        <span>MADE FOR YOUR OWN MEDIA</span>
+        <a href="https://github.com/CFSTUDIO-project/Tiktok-dowlonder-" target="_blank" rel="noreferrer">SOURCE CODE ↗</a>
+      </footer>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
