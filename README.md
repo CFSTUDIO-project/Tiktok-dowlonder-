@@ -28,8 +28,6 @@ A mobile-first media utility for TikTok links. It uses the TikWM API for metadat
 - TikWM API
 - FFmpeg WebAssembly (runs in the visitor's browser)
 
-## Anonymous request protection
-
 ## Deploy to Vercel
 
 1. Push this repository to GitHub and import it into Vercel.
