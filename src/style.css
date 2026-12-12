@@ -593,22 +593,13 @@ body.maintenance-mode {
   overflow: visible;
 }
 .gear-rotor {
-  transform-box: view-box;
-  transform-origin: center;
+  transform-box: fill-box;
+  transform-origin: center center;
   will-change: transform;
 }
-.gear-main {
-  transform-origin: 286px 190px;
-  animation: gear-clockwise 28s linear infinite;
-}
-.gear-side {
-  transform-origin: 412px 224px;
-  animation: gear-counter 18s linear infinite;
-}
-.gear-mini {
-  transform-origin: 178px 225px;
-  animation: gear-clockwise 14s linear infinite;
-}
+.gear-main { animation: gear-clockwise 28s linear infinite; }
+.gear-side { animation: gear-counter 18s linear infinite; }
+.gear-mini { animation: gear-counter 14s linear infinite; }
 .machine-orbit {
   transform-box: view-box;
   transform-origin: 294px 190px;
