@@ -23,9 +23,6 @@ const resultSection = $("#resultSection");
 const progressSection = $("#progressSection");
 const notice = $("#notice");
 const downloadButton = $("#downloadButton");
-let limiterReady = false;
-let limitLocked = false;
-let limitRefreshTimer = null;
 
 function setApiStatus(text, online = false) {
   $("#apiStatus").textContent = text;
@@ -41,7 +38,7 @@ function showNotice(message, type = "info") {
 }
 
 function setBusy(button, busy, label) {
-  button.disabled = busy || (button === analyzeButton && (!limiterReady || limitLocked));
+  button.disabled = busy;
   button.classList.toggle("is-loading", busy);
   const span = button.querySelector("span");
   if (span && label) span.textContent = label;
@@ -122,60 +119,6 @@ function mediaProxyUrl(remoteUrl, filename = "Tiktok_downloader", inline = false
 function formatLocalClock(timestamp) {
   if (!Number.isFinite(Number(timestamp))) return "soon";
   return new Date(Number(timestamp)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
-function updateDailyLimit(limit) {
-  if (!limit || !Number.isFinite(Number(limit.limit))) return;
-  limiterReady = true;
-  const total = Math.max(1, Number(limit.limit));
-  const used = Math.max(0, Math.min(total, Number(limit.used) || 0));
-  const remaining = Math.max(0, Math.min(total, Number(limit.remaining)));
-  limitLocked = remaining <= 0;
-
-  $("#usageRemaining").textContent = remaining + "/" + total;
-  $("#usageFill").style.width = ((used / total) * 100).toFixed(1) + "%";
-
-  if (limitLocked) {
-    $("#usageCaption").textContent = "Daily allowance reached. One analysis slot returns at " +
-      formatLocalClock(limit.resetAt) + " (your local time).";
-    analyzeButton.querySelector("span").textContent = "Daily limit reached";
-  } else {
-    $("#usageCaption").textContent = remaining + " analysis " + (remaining === 1 ? "request" : "requests") +
-      " left. Each used slot returns exactly 24 hours after that request.";
-    analyzeButton.querySelector("span").textContent = limitLocked ? "Daily limit reached" : (limiterReady ? "Analyze link" : "Protection unavailable");
-  }
-
-  analyzeButton.disabled = limitLocked;
-  clearTimeout(limitRefreshTimer);
-  if (Number.isFinite(Number(limit.resetAt)) && Number(limit.resetAt) > Date.now()) {
-    const delay = Math.min(2147480000, Math.max(1000, Number(limit.resetAt) - Date.now() + 900));
-    limitRefreshTimer = setTimeout(refreshLimitStatus, delay);
-  }
-}
-
-async function refreshLimitStatus() {
-  try {
-    const response = await fetch("/api/limit-status", {
-      method: "GET",
-      cache: "no-store",
-      headers: { Accept: "application/json" }
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || !result.ok || !result.limit) {
-      throw new Error(result.error || "Usage protection is unavailable.");
-    }
-    updateDailyLimit(result.limit);
-    return result.limit;
-  } catch {
-    limiterReady = false;
-    limitLocked = false;
-    analyzeButton.disabled = true;
-    analyzeButton.querySelector("span").textContent = "Protection unavailable";
-    $("#usageRemaining").textContent = "—/10";
-    $("#usageFill").style.width = "0%";
-    $("#usageCaption").textContent = "Analysis is paused because the secure usage limiter is not connected. Please try again later.";
-    return null;
-  }
 }
 
 function showUpdateAnnouncementOnce() {
@@ -431,7 +374,6 @@ async function analyze(url) {
   }
 
   showQuota(result.quota);
-  if (result.limit) updateDailyLimit(result.limit);
   setApiStatus("API connected", true);
   setProgress({
     title: "Analysis complete",
@@ -965,10 +907,6 @@ async function downloadCurrent() {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!limiterReady || limitLocked) {
-    showNotice(limitLocked ? "Your daily analysis allowance is used up. Wait for the next slot to return." : "Secure usage protection is unavailable. Analysis is paused.", "error");
-    return;
-  }
   const url = urlInput.value.trim();
   if (!validTikTokUrl(url)) {
     showNotice("That URL does not look like a supported TikTok link.", "error");
@@ -994,13 +932,6 @@ form.addEventListener("submit", async (event) => {
   } catch (error) {
     setApiStatus("API unavailable", false);
     showQuota(error.quota);
-    if (error.limit) updateDailyLimit(error.limit);
-    if (error.code === "LIMITER_UNAVAILABLE") {
-      limiterReady = false;
-      analyzeButton.disabled = true;
-      analyzeButton.querySelector("span").textContent = "Protection unavailable";
-      $("#usageCaption").textContent = "Analysis is paused because the secure usage limiter is unavailable.";
-    }
     showNotice(error.message || "Analysis failed. Try again later.", "error");
     setProgress({
       title: "Analysis stopped",
@@ -1011,7 +942,7 @@ form.addEventListener("submit", async (event) => {
     });
   } finally {
     setBusy(analyzeButton, false);
-    analyzeButton.querySelector("span").textContent = limitLocked ? "Daily limit reached" : (limiterReady ? "Analyze link" : "Protection unavailable");
+    analyzeButton.querySelector("span").textContent = "Analyze link";
   }
 });
 
@@ -1078,5 +1009,5 @@ window.addEventListener("beforeunload", () => {
 setApiStatus("API waiting", false);
 updateFilenamePreview();
 showUpdateAnnouncementOnce();
-analyzeButton.disabled = true;
-refreshLimitStatus();
+analyzeButton.disabled = false;
+$("#usageCard").hidden = true;
