@@ -17,6 +17,26 @@ function asNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
+const MEDIA_DOMAINS = [
+  "tikwm.com", "tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com",
+  "tiktokcdn.net", "tokcdn.com", "tiktokv.com", "byteoversea.com",
+  "ibytedtos.com", "ibyteimg.com", "byteimg.com"
+];
+
+function safeMediaUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "https:") return null;
+    const host = parsed.hostname.toLowerCase();
+    return MEDIA_DOMAINS.some(domain => host === domain || host.endsWith("." + domain))
+      ? parsed.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
 
@@ -129,18 +149,34 @@ export default async function handler(req, res) {
     const musicInfo = video.music_info || {};
 
     const media = {
-      standard: typeof video.play === "string" ? video.play : null,
-      hd: typeof video.hdplay === "string" ? video.hdplay : null,
-      watermarked: typeof video.wmplay === "string" ? video.wmplay : null,
-      music: typeof video.music === "string"
-        ? video.music
-        : typeof musicInfo.play === "string"
-          ? musicInfo.play
-          : null
+      standard: safeMediaUrl(video.play),
+      hd: safeMediaUrl(video.hdplay),
+      watermarked: safeMediaUrl(video.wmplay),
+      music: safeMediaUrl(video.music) || safeMediaUrl(musicInfo.play)
     };
 
-    if (!media.standard && !media.hd && !media.watermarked) {
-      return res.status(404).json({ ok: false, error: "API tidak mengembalikan file video untuk tautan ini.", quota });
+    // TikWM exposes photo-mode slides as data.images (a list of image URLs).
+    // Keep only HTTPS URLs on known TikTok/TikWM media hosts before they reach the proxy.
+    const rawImages = Array.isArray(video.images) ? video.images : [];
+    const images = rawImages
+      .map(item => typeof item === "string" ? item : item?.url || item?.image_url || item?.src)
+      .map(safeMediaUrl)
+      .filter(Boolean)
+      .slice(0, 50);
+
+    // Some provider responses may additionally expose paired still + motion media.
+    // TikWM's public post schema currently documents images, not a guaranteed Live Photo field,
+    // so this remains optional and is shown only when usable URLs are actually present.
+    const rawLivePhotos = Array.isArray(video.live_photo) ? video.live_photo : [];
+    const livePhotos = rawLivePhotos.map((item, index) => {
+      if (typeof item === "string") return null;
+      const imageUrl = safeMediaUrl(item?.image || item?.image_url || item?.photo || images[index]);
+      const videoUrl = safeMediaUrl(item?.video || item?.video_url || item?.motion || item?.play);
+      return imageUrl && videoUrl ? { imageUrl, videoUrl } : null;
+    }).filter(Boolean);
+
+    if (!media.standard && !media.hd && !media.watermarked && images.length === 0) {
+      return res.status(404).json({ ok: false, error: "API tidak mengembalikan video atau foto untuk tautan ini.", quota });
     }
 
     return res.status(200).json({
@@ -161,7 +197,10 @@ export default async function handler(req, res) {
           title: typeof musicInfo.title === "string" ? musicInfo.title : "Original sound",
           author: typeof musicInfo.author === "string" ? musicInfo.author : ""
         },
-        media
+        media,
+        type: images.length && !media.standard && !media.hd && !media.watermarked ? "photo" : "video",
+        images,
+        livePhotos
       },
       processedTime: asNumber(result.processed_time),
       quota
