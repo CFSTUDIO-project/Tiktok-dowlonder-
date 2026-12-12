@@ -8,8 +8,13 @@
     <link rel="apple-touch-icon" href="/favicon.svg" />
     <meta name="description" content="A private, browser-first media utility for videos you own or are authorized to download." />
     <title>TikTok downloader — TIKDOWN</title>
+    <style>
+      html, body { min-height: 100%; margin: 0; }
+      body.maintenance-mode { min-height: 100vh; min-height: 100dvh; overflow: hidden; background: #101114; }
+      .maintenance-screen { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; width: 100%; height: 100vh; height: 100dvh; overflow: auto; }
+    </style>
   </head>
-  <body>
+  <body class="maintenance-mode">
     <div class="maintenance-screen" role="dialog" aria-modal="true" aria-labelledby="maintenanceTitle" aria-describedby="maintenanceDescription">
       <div class="maintenance-grain" aria-hidden="true"></div>
       <div class="maintenance-content">
@@ -44,7 +49,7 @@
             <g transform="translate(406 82)"><g class="machine-hammer">
               <path d="M0 0-52 92" stroke="#aeb0b8" stroke-width="13" stroke-linecap="round"/><path d="M-4-2-52 92" stroke="#5e606a" stroke-width="4" stroke-linecap="round"/><path d="M-23-16h52q9 0 9 9v12q0 9-9 9h-52q-9 0-9-9V-7q0-9 9-9Z" fill="url(#machineMetal)" stroke="#b7b8c0" stroke-width="2"/><path d="M-18-11h42" stroke="#fff" stroke-opacity=".28" stroke-width="2" stroke-linecap="round"/><path d="M-50 89-59 103" stroke="#ed5268" stroke-width="3" stroke-linecap="round"/>
             </g></g>
-            <g class="machine-impact" stroke="#ff8496" stroke-linecap="round" stroke-width="3"><path d="M225 128l-11-14M245 118l-2-18M265 122l7-16M211 145l-17-4"/><path d="M234 133l-4-5M251 128l1-8M269 137l8-6" stroke="#fff" stroke-width="2"/></g>
+            <g class="machine-impact" transform="translate(140 38)" stroke="#ff8496" stroke-linecap="round" stroke-width="3"><path d="M225 128l-11-14M245 118l-2-18M265 122l7-16M211 145l-17-4"/><path d="M234 133l-4-5M251 128l1-8M269 137l8-6" stroke="#fff" stroke-width="2"/></g>
             <g fill="#777984"><circle cx="112" cy="67" r="3"/><circle cx="490" cy="91" r="2.5"/><circle cx="474" cy="160" r="2"/><circle cx="145" cy="168" r="2"/></g>
             <g stroke="#777984" stroke-width="1.4" opacity=".8"><path d="M102 104h20M112 94v20M484 53h17M492.5 44v18"/></g>
           </svg>
@@ -53,7 +58,7 @@
 
         <div class="maintenance-copy">
           <div class="maintenance-status"><span class="maintenance-status-dot"></span> UPDATE IN PROGRESS</div>
-          <h1 id="maintenanceTitle">WEBSITE UNDER <span>UPDATE.</span></h1>
+          <h1 id="maintenanceTitle">WE’RE UPDATING <span>TIKDOWN.</span></h1>
           <p id="maintenanceDescription" class="maintenance-description">This website is currently being updated.</p>
           <p class="maintenance-detail">We're tuning the details, improving performance, and preparing a better TIKDOWN experience. Please check back soon.</p>
           <div class="maintenance-progress" aria-label="Update in progress"><span></span></div>
