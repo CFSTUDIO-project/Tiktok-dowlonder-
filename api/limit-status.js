@@ -1,4 +1,4 @@
-import { getLimitState, isSameOriginRequest } from "./_lib/limit.js";
+import { getLimitState, isSameOriginRequest } from "../lib/limit.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store, private");
