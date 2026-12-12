@@ -433,7 +433,8 @@ function buildZip(files) {
     localView.setUint16(4, 20, true);
     localView.setUint16(6, 0x0800, true);
     localView.setUint16(8, 0, true);
-    localView.setUint16(12, 0x0021, true);\n    localView.setUint32(14, crc, true);
+    localView.setUint16(12, 0x0021, true);
+    localView.setUint32(14, crc, true);
     localView.setUint32(18, data.length, true);
     localView.setUint32(22, data.length, true);
     localView.setUint16(26, name.length, true);
@@ -448,7 +449,8 @@ function buildZip(files) {
     centralView.setUint16(6, 20, true);
     centralView.setUint16(8, 0x0800, true);
     centralView.setUint16(10, 0, true);
-    centralView.setUint16(14, 0x0021, true);\n    centralView.setUint32(16, crc, true);
+    centralView.setUint16(14, 0x0021, true);
+    centralView.setUint32(16, crc, true);
     centralView.setUint32(20, data.length, true);
     centralView.setUint32(24, data.length, true);
     centralView.setUint16(28, name.length, true);
@@ -505,7 +507,9 @@ async function downloadSelectedPhotos() {
   const files = [];
   const safeId = String(state.media.id || "carousel").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "carousel";
   const totalTasks = selected.reduce((sum, item) => sum + 1 + (item.motionUrl ? 1 : 0), 0);
-  let completedTasks = 0;\n  let totalBytes = 0;\n  const maxExportBytes = 120 * 1024 * 1024;
+  let completedTasks = 0;
+  let totalBytes = 0;
+  const maxExportBytes = 120 * 1024 * 1024;
 
   try {
     setProgress({
