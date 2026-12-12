@@ -598,8 +598,8 @@ body.maintenance-mode {
 .gear-tiny { animation: gear-clockwise 12s linear infinite; }
 .machine-orbit { transform-box: view-box; transform-origin: 294px 190px; animation: gear-counter 48s linear infinite; }
 .machine-hammer {
-  transform-box: view-box;
-  transform-origin: 0px 0px;
+  transform-box: fill-box;
+  transform-origin: 88% 94%;
   animation: hammer-strike 1.9s cubic-bezier(.42,0,.24,1) infinite;
   will-change: transform;
 }
