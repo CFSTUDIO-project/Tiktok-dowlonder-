@@ -457,3 +457,5 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 15px 0 4
   .photo-download-row { align-items: stretch; flex-direction: column; }
   .photo-download-button { width: 100%; }
 }
+
+.text-action:disabled { opacity: .42; cursor: default; }
