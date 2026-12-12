@@ -622,7 +622,7 @@ body.maintenance-mode {
 }
 .machine-impact {
   transform-box: view-box;
-  transform-origin: 355px 150px;
+  transform-origin: 352px 141px;
   opacity: 0;
   animation: impact-flash 2.15s ease-out infinite;
   will-change: transform, opacity;
@@ -716,8 +716,8 @@ body.maintenance-mode {
 @keyframes gear-counter { to { transform: rotate(-360deg); } }
 @keyframes hammer-strike {
   0%, 28%, 100% { transform: rotate(-28deg); }
-  42% { transform: rotate(37deg); }
-  46% { transform: rotate(33deg); }
+  42% { transform: rotate(40deg); }
+  46% { transform: rotate(36deg); }
   56% { transform: rotate(-28deg); }
 }
 @keyframes impact-flash {
