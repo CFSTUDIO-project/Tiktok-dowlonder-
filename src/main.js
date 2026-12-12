@@ -965,6 +965,10 @@ async function downloadCurrent() {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (!limiterReady || limitLocked) {
+    showNotice(limitLocked ? "Your daily analysis allowance is used up. Wait for the next slot to return." : "Secure usage protection is unavailable. Analysis is paused.", "error");
+    return;
+  }
   const url = urlInput.value.trim();
   if (!validTikTokUrl(url)) {
     showNotice("That URL does not look like a supported TikTok link.", "error");
