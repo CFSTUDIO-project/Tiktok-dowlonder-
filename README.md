@@ -28,6 +28,38 @@ A mobile-first media utility for TikTok links. It uses the TikWM API for metadat
 - TikWM API
 - FFmpeg WebAssembly (runs in the visitor's browser)
 
+## Anonymous request protection
+
+TIKDOWN does not require visitor accounts or login. The server issues a random, signed, HTTP-only browser ID and stores only keyed hashes and request timestamps in Redis.
+
+- **10 link-analysis attempts per browser in a rolling 24-hour window.** Each used slot becomes available exactly 24 hours after that attempt.
+- **8 analysis attempts per IP address per minute** as a burst-protection layer.
+- The limiter is enforced server-side with one atomic Redis Lua operation, so parallel requests cannot race past the allowance.
+- The browser's usage panel is loaded from `/api/limit-status`; the analysis button is disabled when the daily allowance is exhausted.
+- Accepted analysis attempts are counted before calling TikWM, including attempts that later fail at the upstream provider. Invalid links and missing consent are rejected before they use a slot.
+- If Redis is not configured or is unavailable, analysis fails closed rather than silently running without the daily limit.
+
+The browser ID is not a real-world identity. Clearing browser storage/cookies or switching browsers/devices can create a new anonymous ID. The IP burst limit is an additional speed bump, not proof that multiple browsers belong to one person. No system can guarantee that a public endpoint is impossible to abuse.
+
+### Connect the free Redis store
+
+A persistent store is required because Vercel Functions can run on different instances. TIKDOWN uses the Upstash Redis REST API and does not require an SDK dependency.
+
+1. Create a Redis database on the Upstash Free plan: https://console.upstash.com/redis. Keep the database on the Free plan; do not enable a paid plan.
+2. In the database page, copy the HTTPS **REST URL** and the **primary REST token**.
+3. In Vercel, open **Project → Settings → Environment Variables** for the TIKDOWN project.
+4. Add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` with those values for **Production**. Keep the token private. (The Vercel Upstash integration may instead create `KV_REST_API_URL` and `KV_REST_API_TOKEN`; both naming formats are supported.)
+5. Redeploy the project so the new environment variables are available to the functions.
+
+Optionally add `TIKDOWN_ID_SECRET` as a long random private value. If omitted, the server derives the cookie-signing key from `TIKWM_API_KEY`. Generate a value in Termux with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+The Upstash Free plan currently lists one free database, 250 MB of data, and 500,000 commands per month. Free-tier limits can change; check the current plan before connecting: https://upstash.com/pricing/redis.
+
+
 ## Deploy to Vercel
 
 1. Push this repository to GitHub and import it into Vercel.
@@ -36,7 +68,7 @@ A mobile-first media utility for TikTok links. It uses the TikWM API for metadat
 4. Choose **Secret** as the variable type and apply it to Production (and Preview if needed).
 5. Save, then redeploy the project.
 
-The key is read only by `api/resolve.js`. It is never sent to the browser and must never be committed to GitHub.
+The key is read only by `api/resolve.js`. It is never sent to the browser and must never be committed to GitHub. The persistent anonymous request limiter also needs the Upstash environment variables described above.
 
 API reference: [TikWM API docs](https://tikwmapi.com/docs.html). The documented video endpoint is `GET https://api.tikwmapi.com/?url=...` and it requires the `x-tikwmapi-key` header.
 
