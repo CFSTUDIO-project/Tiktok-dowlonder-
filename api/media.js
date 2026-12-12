@@ -52,7 +52,7 @@ export default async function handler(req, res) {
   try {
     const upstream = await fetch(remoteUrl, { method: req.method, headers });
     if (!upstream.ok && upstream.status !== 206) {
-      return res.status(upstream.status).json({ ok: false, error: "CDN video menolak permintaan media." });
+      return res.status(upstream.status).json({ ok: false, error: "CDN menolak permintaan media." });
     }
 
     res.statusCode = upstream.status;
