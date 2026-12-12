@@ -172,7 +172,7 @@ export default async function handler(req, res) {
     }
 
     return res.status(200).json({
-      ok: true
+      ok: true,
       data: {
         id: String(video.id || video.aweme_id || ""),
         title: typeof video.title === "string" ? video.title : "TikTok video",
