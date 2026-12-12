@@ -498,42 +498,6 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 15px 0 4
   box-shadow: 0 0 0 4px rgba(113,214,160,.12), 0 0 15px rgba(113,214,160,.38);
 }
 
-/* Anonymous rolling daily allowance */
-.usage-card {
-  padding: 19px 20px;
-  border: 1px solid rgba(255,255,255,.085);
-  border-radius: 15px;
-  background: linear-gradient(145deg, rgba(255,255,255,.035), rgba(255,255,255,.012));
-}
-.usage-main {
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
-  margin: 12px 0 11px;
-}
-.usage-main strong {
-  color: #f3f4f6;
-  font: 750 27px/1 var(--sans);
-  letter-spacing: -.055em;
-  font-variant-numeric: tabular-nums;
-}
-.usage-main span {
-  color: #999ba5;
-  font-size: 10px;
-}
-.usage-track { margin-top: 0; }
-.usage-track span {
-  width: 0;
-  background: linear-gradient(90deg, #6bcf9a, #a6e7bd);
-  transition: width .35s ease;
-}
-#usageCaption {
-  margin: 10px 0 0;
-  color: #858792;
-  font-size: 10px;
-  line-height: 1.55;
-}
 @media (max-width: 520px) {
   .update-toast { top: max(12px, env(safe-area-inset-top)); padding: 11px 15px; font-size: 11px; }
-  .usage-card { padding: 17px 16px; }
 }
