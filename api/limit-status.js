@@ -1,4 +1,4 @@
-import { getLimitState, isSameOriginRequest } from "../lib/limit.js";
+import { getLimitState } from "../lib/limit.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store, private");
@@ -10,10 +10,9 @@ export default async function handler(req, res) {
     return res.status(405).json({ ok: false, code: "METHOD_NOT_ALLOWED", error: "Method not allowed." });
   }
 
-  if (!isSameOriginRequest(req)) {
-    return res.status(403).json({ ok: false, code: "ORIGIN_BLOCKED", error: "Cross-origin request blocked." });
-  }
-
+  // This endpoint only reads the current usage state. It does not consume a
+  // request slot or change account data, so browser same-origin policy is
+  // sufficient; the state-changing resolve endpoint keeps its Origin check.
   try {
     const limit = await getLimitState(req, res, "status");
     return res.status(200).json({ ok: true, limit });
