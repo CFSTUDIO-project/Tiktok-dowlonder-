@@ -592,22 +592,39 @@ body.maintenance-mode {
   margin: 0 auto;
   overflow: visible;
 }
-.machine-gear { transform-box: fill-box; transform-origin: center; }
-.gear-large { animation: gear-clockwise 24s linear infinite; }
-.gear-small { animation: gear-counter 17s linear infinite; }
-.gear-tiny { animation: gear-clockwise 12s linear infinite; }
-.machine-orbit { transform-box: view-box; transform-origin: 294px 190px; animation: gear-counter 48s linear infinite; }
+.gear-rotor {
+  transform-box: view-box;
+  transform-origin: center;
+  will-change: transform;
+}
+.gear-main {
+  transform-origin: 286px 190px;
+  animation: gear-clockwise 28s linear infinite;
+}
+.gear-side {
+  transform-origin: 422px 237px;
+  animation: gear-counter 18s linear infinite;
+}
+.gear-mini {
+  transform-origin: 165px 235px;
+  animation: gear-clockwise 14s linear infinite;
+}
+.machine-orbit {
+  transform-box: view-box;
+  transform-origin: 294px 190px;
+  animation: gear-counter 52s linear infinite;
+}
 .machine-hammer {
-  transform-box: fill-box;
-  transform-origin: 88% 94%;
-  animation: hammer-strike 1.9s cubic-bezier(.42,0,.24,1) infinite;
+  transform-box: view-box;
+  transform-origin: 445px 30px;
+  animation: hammer-strike 2.15s cubic-bezier(.38,0,.22,1) infinite;
   will-change: transform;
 }
 .machine-impact {
   transform-box: view-box;
-  transform-origin: 368px 108px;
+  transform-origin: 355px 150px;
   opacity: 0;
-  animation: impact-flash 1.9s ease-out infinite;
+  animation: impact-flash 2.15s ease-out infinite;
   will-change: transform, opacity;
 }
 .maintenance-copy {
@@ -698,23 +715,15 @@ body.maintenance-mode {
 @keyframes gear-clockwise { to { transform: rotate(360deg); } }
 @keyframes gear-counter { to { transform: rotate(-360deg); } }
 @keyframes hammer-strike {
-  0%, 18%, 100% { transform: rotate(-15deg); }
-  29% { transform: rotate(-15deg); }
-  39% { transform: rotate(20deg); }
-  43% { transform: rotate(16deg); }
-  49% { transform: rotate(-15deg); }
-  58% { transform: rotate(-15deg); }
-  69% { transform: rotate(-15deg); }
-  79% { transform: rotate(20deg); }
-  83% { transform: rotate(16deg); }
+  0%, 28%, 100% { transform: rotate(-28deg); }
+  42% { transform: rotate(37deg); }
+  46% { transform: rotate(33deg); }
+  56% { transform: rotate(-28deg); }
 }
 @keyframes impact-flash {
-  0%, 36%, 100% { opacity: 0; transform: scale(.45); }
-  39%, 43% { opacity: 1; transform: scale(1); }
-  49% { opacity: 0; transform: scale(1.3); }
-  76% { opacity: 0; transform: scale(.45); }
-  79%, 83% { opacity: 1; transform: scale(1); }
-  89% { opacity: 0; transform: scale(1.3); }
+  0%, 39%, 100% { opacity: 0; transform: scale(.35); }
+  42%, 46% { opacity: 1; transform: scale(1); }
+  53% { opacity: 0; transform: scale(1.55); }
 }
 @keyframes status-pulse {
   0%, 100% { opacity: .72; box-shadow: 0 0 0 3px rgba(237,51,78,.08), 0 0 10px rgba(237,51,78,.45); }
