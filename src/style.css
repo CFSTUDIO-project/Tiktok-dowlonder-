@@ -602,11 +602,11 @@ body.maintenance-mode {
   animation: gear-clockwise 28s linear infinite;
 }
 .gear-side {
-  transform-origin: 422px 237px;
+  transform-origin: 412px 224px;
   animation: gear-counter 18s linear infinite;
 }
 .gear-mini {
-  transform-origin: 165px 235px;
+  transform-origin: 178px 225px;
   animation: gear-clockwise 14s linear infinite;
 }
 .machine-orbit {
@@ -622,7 +622,7 @@ body.maintenance-mode {
 }
 .machine-impact {
   transform-box: view-box;
-  transform-origin: 352px 141px;
+  transform-origin: 356px 143px;
   opacity: 0;
   animation: impact-flash 2.15s ease-out infinite;
   will-change: transform, opacity;
@@ -717,8 +717,9 @@ body.maintenance-mode {
 @keyframes hammer-strike {
   0%, 28%, 100% { transform: rotate(-28deg); }
   42% { transform: rotate(40deg); }
-  46% { transform: rotate(36deg); }
-  56% { transform: rotate(-28deg); }
+  45% { transform: rotate(34deg); }
+  49% { transform: rotate(40deg); }
+  62% { transform: rotate(-28deg); }
 }
 @keyframes impact-flash {
   0%, 39%, 100% { opacity: 0; transform: scale(.35); }
