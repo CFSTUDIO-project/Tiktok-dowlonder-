@@ -1,4 +1,4 @@
-import { consumeRequestLimit, isSameOriginRequest } from "./_lib/limit.js";
+import { consumeRequestLimit, isSameOriginRequest } from "../lib/limit.js";
 
 const API_ENDPOINT = "https://api.tikwmapi.com/";
 
