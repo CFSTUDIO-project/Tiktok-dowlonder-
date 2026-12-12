@@ -1,3 +1,5 @@
+import { consumeRequestLimit, isSameOriginRequest } from "./_lib/limit.js";
+
 const API_ENDPOINT = "https://api.tikwmapi.com/";
 
 function isTikTokUrl(value) {
@@ -39,10 +41,21 @@ function safeMediaUrl(value) {
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "same-origin");
 
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ ok: false, error: "Method not allowed." });
+  }
+
+  if (!isSameOriginRequest(req)) {
+    return res.status(403).json({ ok: false, code: "ORIGIN_BLOCKED", error: "Cross-origin request blocked." });
+  }
+
+  const rawBody = typeof req.body === "string" ? req.body : JSON.stringify(req.body ?? {});
+  if (Buffer.byteLength(rawBody, "utf8") > 4096) {
+    return res.status(413).json({ ok: false, code: "BODY_TOO_LARGE", error: "Request body is too large." });
   }
 
   const apiKey = process.env.TIKWM_API_KEY;
@@ -67,33 +80,43 @@ export default async function handler(req, res) {
   if (!inputUrl || !isTikTokUrl(inputUrl)) {
     return res.status(400).json({
       ok: false,
+      code: "INVALID_TIKTOK_URL",
       error: "Masukkan URL video TikTok yang valid (https://www.tiktok.com atau tautan pendek TikTok)."
     });
   }
 
-  // Best-effort per-instance protection against accidental quota draining.
-  const forwarded = req.headers["x-forwarded-for"];
-  const clientIp = (Array.isArray(forwarded) ? forwarded[0] : String(forwarded || "")).split(",")[0].trim()
-    || req.socket?.remoteAddress
-    || "unknown";
-  const now = Date.now();
-  const buckets = globalThis.__tikdownRequestBuckets || (globalThis.__tikdownRequestBuckets = new Map());
-  const recent = (buckets.get(clientIp) || []).filter(timestamp => now - timestamp < 60_000);
-  if (recent.length >= 8) {
-    return res.status(429).json({
-      ok: false,
-      code: "LOCAL_RATE_LIMIT",
-      error: "Terlalu banyak analisis dari perangkat ini. Coba lagi setelah satu menit."
-    });
-  }
-  recent.push(now);
-  buckets.set(clientIp, recent);
-  if (buckets.size > 2000) {
-    for (const [ip, hits] of buckets) {
-      if (!hits.some(timestamp => now - timestamp < 60_000)) buckets.delete(ip);
-    }
+  if (body?.rightsConsent !== true) {
+    return res.status(400).json({ ok: false, code: "CONSENT_REQUIRED", error: "Please confirm you own this media or have permission to use it." });
   }
 
+  let limit;
+  try {
+    limit = await consumeRequestLimit(req, res);
+  } catch {
+    return res.status(503).json({
+      ok: false,
+      code: "LIMITER_UNAVAILABLE",
+      error: "Usage protection is temporarily unavailable. Analysis is paused until protection reconnects."
+    });
+  }
+
+  if (!limit.allowed) {
+    const dailyBlocked = limit.reason === "USER_DAILY_LIMIT";
+    const retryAt = dailyBlocked ? limit.resetAt : limit.ipResetAt;
+    const seconds = retryAt ? Math.max(1, Math.ceil((retryAt - Date.now()) / 1000)) : 60;
+    res.setHeader("Retry-After", String(seconds));
+    return res.status(429).json({
+      ok: false,
+      code: dailyBlocked ? "USER_DAILY_LIMIT" : "IP_RATE_LIMIT",
+      error: dailyBlocked
+        ? "Daily analysis limit reached. Your next request slot becomes available 24 hours after an earlier request."
+        : "Too many requests from this network. Please wait a minute and try again.",
+      limit: { limit: limit.limit, used: limit.used, remaining: limit.remaining, resetAt: limit.resetAt },
+      retryAt
+    });
+  }
+
+  // The persistent limiter counts each accepted attempt before contacting TikWM.
   const endpoint = new URL(API_ENDPOINT);
   endpoint.searchParams.set("url", inputUrl);
   if (hd) endpoint.searchParams.set("hd", "1");
@@ -125,7 +148,7 @@ export default async function handler(req, res) {
     try {
       result = await upstream.json();
     } catch {
-      return res.status(502).json({ ok: false, error: "Respons API bukan JSON yang valid.", quota });
+      return res.status(502).json({ ok: false, error: "Respons API bukan JSON yang valid.", quota, limit: { limit: limit.limit, used: limit.used, remaining: limit.remaining, resetAt: limit.resetAt } });
     }
 
     if (!upstream.ok || Number(result?.code) !== 0 || !result?.data) {
@@ -141,7 +164,7 @@ export default async function handler(req, res) {
       if (code === 10429) message = "Batas request sementara tercapai. Tunggu sampai jendela rate limit di-reset.";
       if (code === 10430) message = "Kuota periode API habis. Cek quota reset atau paket akun TikWM.";
 
-      return res.status(status).json({ ok: false, code: code || upstream.status, error: message, quota });
+      return res.status(status).json({ ok: false, code: code || upstream.status, error: message, quota, limit: { limit: limit.limit, used: limit.used, remaining: limit.remaining, resetAt: limit.resetAt } });
     }
 
     const video = result.data;
@@ -176,11 +199,12 @@ export default async function handler(req, res) {
     }).filter(Boolean);
 
     if (!media.standard && !media.hd && !media.watermarked && images.length === 0) {
-      return res.status(404).json({ ok: false, error: "API tidak mengembalikan video atau foto untuk tautan ini.", quota });
+      return res.status(404).json({ ok: false, error: "API tidak mengembalikan video atau foto untuk tautan ini.", quota, limit: { limit: limit.limit, used: limit.used, remaining: limit.remaining, resetAt: limit.resetAt } });
     }
 
     return res.status(200).json({
       ok: true,
+      limit: { limit: limit.limit, used: limit.used, remaining: limit.remaining, resetAt: limit.resetAt },
       data: {
         id: String(video.id || video.aweme_id || ""),
         title: typeof video.title === "string" ? video.title : "TikTok video",
@@ -211,7 +235,8 @@ export default async function handler(req, res) {
       ok: false,
       error: timedOut
         ? "TikWM API melewati batas waktu. Coba lagi."
-        : "Tidak dapat menghubungi TikWM API saat ini."
+        : "Tidak dapat menghubungi TikWM API saat ini.",
+      limit: { limit: limit.limit, used: limit.used, remaining: limit.remaining, resetAt: limit.resetAt }
     });
   } finally {
     clearTimeout(timeout);
