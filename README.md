@@ -7,6 +7,10 @@ A mobile-first media utility for TikTok links. It uses the TikWM API for metadat
 ## Features
 
 - Video metadata analysis and in-page preview.
+- Photo-mode carousel detection from TikWM's `data.images` array.
+- Per-slide selection, Select all / Clear controls, and selected-photo export.
+- Multi-file photo exports are packaged as a ZIP locally in the browser; a single selected file downloads directly.
+- Optional Live Photo motion pairing when the provider actually returns matching still-image and motion-video URLs. This is provider-dependent and is not guaranteed for every post.
 - Standard and HD source selection when provided by the API.
 - Music preview and MP3 download.
 - Video-only export (audio track removed).
@@ -66,3 +70,5 @@ Vite does not execute Vercel Functions by itself. For local API testing, use the
 - FFmpeg WebAssembly is loaded on first edit (about 31 MB for the core). Encoding time depends on device speed, file length, and resolution. Low-end phones may need to keep clips short.
 - Large downloads can be interrupted by the browser, network, or hosting function limits. The site does not claim to continue downloads in the background.
 - Browser-side FFmpeg processing can use significant device memory. If a phone reports an out-of-memory error, try a shorter or smaller source.
+- Photo ZIP export runs locally and is capped at 120 MB per export to reduce memory pressure on phones. Select fewer slides if the cap is reached.
+- Photo carousel support depends on the API returning its image URL array. Live Photo motion is optional: the current public TikWM post schema exposes `images`, but does not guarantee a paired motion-video field, so regular photo carousels are supported independently of Live Photo.
