@@ -8,9 +8,6 @@
     },
     "api/resolve.js": {
       "maxDuration": 30
-    },
-    "api/limit-status.js": {
-      "maxDuration": 10
     }
   },
   "headers": [
