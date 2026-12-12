@@ -134,7 +134,7 @@
             <p class="clip-caption" id="clipCaption">—</p>
           </div>
 
-          <div class="export-card panel">
+          <div class="export-card panel" id="exportCard">
             <div class="export-topline"><div class="section-kicker">OUTPUT SETTINGS / 03</div><span class="step-number">03</span></div>
             <div class="mode-tabs" role="tablist" aria-label="Media type">
               <button class="mode-tab active" type="button" role="tab" aria-selected="true" data-tab="video">
@@ -208,6 +208,34 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <section class="photo-section panel" id="photoSection" hidden aria-label="Photo carousel downloader">
+        <div class="photo-section-head">
+          <div>
+            <div class="section-kicker">PHOTO MODE / SELECT</div>
+            <h3>Choose your slides</h3>
+            <p>Pick only the images you want. Multiple selections are packed into one ZIP.</p>
+          </div>
+          <span class="photo-count-badge" id="photoTotal">0 PHOTOS</span>
+        </div>
+        <div class="photo-toolbar">
+          <div class="photo-selection-count"><strong id="photoSelectedCount">0</strong><span>selected</span></div>
+          <div class="photo-toolbar-actions">
+            <button type="button" class="text-action" id="selectAllPhotos">Select all</button>
+            <span class="toolbar-separator"></span>
+            <button type="button" class="text-action" id="clearPhotoSelection">Clear</button>
+          </div>
+        </div>
+        <div class="photo-grid" id="photoGrid"></div>
+        <div class="photo-download-row">
+          <p id="photoDownloadHint">Select the slides you want to save.</p>
+          <button type="button" class="photo-download-button" id="downloadSelectedPhotos" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16"/></svg>
+            <span>Download selected</span>
+          </button>
+        </div>
+        <p class="photo-live-note" id="livePhotoNote" hidden>Motion clips were supplied for some slides. Available stills and motion files will be included in the export.</p>
       </section>
 
       <section class="progress-section panel" id="progressSection" aria-live="polite" hidden>
