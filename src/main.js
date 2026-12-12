@@ -405,7 +405,6 @@ function saveBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
 }
 
-async 
 function crc32(bytes) {
   let crc = 0xffffffff;
   for (let i = 0; i < bytes.length; i++) {
@@ -482,7 +481,7 @@ function photoExtension(blob, remoteUrl) {
   if (mime.includes("jpeg") || mime.includes("jpg")) return "jpg";
   try {
     const path = new URL(remoteUrl).pathname.toLowerCase();
-    const match = path.match(/\\.(jpg|jpeg|png|webp|gif|heic)$/);
+    const match = path.match(/\.(jpg|jpeg|png|webp|gif|heic)$/);
     if (match) return match[1] === "jpeg" ? "jpg" : match[1];
   } catch {}
   return "jpg";
@@ -602,7 +601,7 @@ async function downloadSelectedPhotos() {
   }
 }
 
-function loadFFmpeg() {
+async function loadFFmpeg() {
   if (state.ffmpeg) return state.ffmpeg;
   if (state.ffmpegLoading) return state.ffmpegLoading;
 
