@@ -51,6 +51,29 @@ export default async function handler(req, res) {
     });
   }
 
+  // Best-effort per-instance protection against accidental quota draining.
+  const forwarded = req.headers["x-forwarded-for"];
+  const clientIp = (Array.isArray(forwarded) ? forwarded[0] : String(forwarded || "")).split(",")[0].trim()
+    || req.socket?.remoteAddress
+    || "unknown";
+  const now = Date.now();
+  const buckets = globalThis.__tikdownRequestBuckets || (globalThis.__tikdownRequestBuckets = new Map());
+  const recent = (buckets.get(clientIp) || []).filter(timestamp => now - timestamp < 60_000);
+  if (recent.length >= 8) {
+    return res.status(429).json({
+      ok: false,
+      code: "LOCAL_RATE_LIMIT",
+      error: "Terlalu banyak analisis dari perangkat ini. Coba lagi setelah satu menit."
+    });
+  }
+  recent.push(now);
+  buckets.set(clientIp, recent);
+  if (buckets.size > 2000) {
+    for (const [ip, hits] of buckets) {
+      if (!hits.some(timestamp => now - timestamp < 60_000)) buckets.delete(ip);
+    }
+  }
+
   const endpoint = new URL(API_ENDPOINT);
   endpoint.searchParams.set("url", inputUrl);
   if (hd) endpoint.searchParams.set("hd", "1");
