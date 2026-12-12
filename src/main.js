@@ -164,8 +164,13 @@ function renderMedia(data) {
   $("#creatorName").textContent = data.author.name || "TikTok creator";
   $("#creatorHandle").textContent = data.author.username ? "@" + data.author.username : "TikTok";
   $("#creatorAvatar").textContent = (data.author.name || "T").trim().charAt(0).toUpperCase();
-  if (data.author.avatar) {
-    $("#creatorAvatar").style.backgroundImage = "url(" + JSON.stringify(data.author.avatar).slice(1, -1) + ")";
+  let avatarUrl = "";
+  try {
+    const parsedAvatar = new URL(data.author.avatar || "");
+    if (parsedAvatar.protocol === "https:") avatarUrl = parsedAvatar.href.replace(/["\\\\\n\r]/g, "");
+  } catch {}
+  if (avatarUrl) {
+    $("#creatorAvatar").style.backgroundImage = 'url("' + avatarUrl + '")';
     $("#creatorAvatar").classList.add("has-avatar");
   } else {
     $("#creatorAvatar").style.backgroundImage = "";
@@ -394,7 +399,7 @@ async function encodeVideo(inputBlob, filename) {
   const output = await ffmpeg.readFile(outputName);
   await ffmpeg.deleteFile(inputName).catch(() => {});
   await ffmpeg.deleteFile(outputName).catch(() => {});
-  return new Blob([output.buffer], { type: "video/mp4" });
+  return new Blob([output], { type: "video/mp4" });
 }
 
 async function encodeMusic(inputBlob) {
@@ -434,7 +439,7 @@ async function encodeMusic(inputBlob) {
   const output = await ffmpeg.readFile(outputName);
   await ffmpeg.deleteFile(inputName).catch(() => {});
   await ffmpeg.deleteFile(outputName).catch(() => {});
-  return new Blob([output.buffer], { type: "audio/mpeg" });
+  return new Blob([output], { type: "audio/mpeg" });
 }
 
 function selectedVideoUrl() {
