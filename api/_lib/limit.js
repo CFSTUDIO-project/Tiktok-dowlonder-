@@ -8,7 +8,7 @@ const IP_WINDOW_MS = 60 * 1000;
 const COOKIE_NAME = "td_vid";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
-const LIMIT_SCRIPT = \`
+const LIMIT_SCRIPT = `
 local now = tonumber(ARGV[1])
 local dayWindow = tonumber(ARGV[2])
 local dailyLimit = tonumber(ARGV[3])
@@ -56,7 +56,7 @@ userReset = 0
 if firstAfter[2] then userReset = tonumber(firstAfter[2]) + dayWindow end
 
 return {1, userUsed, dailyLimit, userReset, 0, ipUsed + 1, 0}
-\`;
+`;
 
 function getRedisConfig() {
   const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
