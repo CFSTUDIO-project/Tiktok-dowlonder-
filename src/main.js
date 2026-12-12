@@ -1,5 +1,4 @@
 import { FFmpeg } from "@ffmpeg/ffmpeg";
-import { toBlobURL } from "@ffmpeg/util";
 import "./style.css";
 
 const $ = (selector) => document.querySelector(selector);
@@ -623,28 +622,91 @@ async function loadFFmpeg() {
     setProgress({
       title: "Loading media engine",
       stage: "Loading FFmpeg WebAssembly",
-      detail: "First use downloads the browser encoder (about 31 MB). This is a real one-time engine load.",
+      detail: "Downloading the browser encoder. First use may take a little longer on mobile data.",
       percent: null,
       stageKey: "process"
     });
-    const ffmpeg = new FFmpeg();
-    ffmpeg.on("log", ({ message }) => {
-      if (message && /error/i.test(message)) console.warn("[FFmpeg]", message);
-    });
-    state.ffmpeg = ffmpeg;
 
-    const base = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd";
-    const coreURL = await toBlobURL(base + "/ffmpeg-core.js", "text/javascript");
-    const wasmURL = await toBlobURL(base + "/ffmpeg-core.wasm", "application/wasm");
-    await ffmpeg.load({ coreURL, wasmURL });
-    return ffmpeg;
+    // This app is built with Vite. ffmpeg.wasm specifically recommends the
+    // ESM core build for Vite instead of the UMD build.
+    const sources = [
+      "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm",
+      "https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm"
+    ];
+    const errors = [];
+
+    async function fetchAsBlobURL(url, mimeType) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 90_000);
+      try {
+        const response = await fetch(url, {
+          mode: "cors",
+          cache: "force-cache",
+          signal: controller.signal
+        });
+        if (!response.ok) {
+          throw new Error("HTTP " + response.status + " while fetching " + url);
+        }
+        const bytes = await response.arrayBuffer();
+        if (!bytes.byteLength) {
+          throw new Error("Empty response while fetching " + url);
+        }
+        return URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    for (const base of sources) {
+      const ffmpeg = new FFmpeg();
+      let coreURL = null;
+      let wasmURL = null;
+
+      ffmpeg.on("log", ({ message }) => {
+        if (message && /error/i.test(message)) console.warn("[FFmpeg]", message);
+      });
+
+      try {
+        setProgress({
+          title: "Loading media engine",
+          stage: "Fetching encoder files",
+          detail: "Connecting to a compatible FFmpeg ESM source.",
+          percent: null,
+          stageKey: "process"
+        });
+
+        [coreURL, wasmURL] = await Promise.all([
+          fetchAsBlobURL(base + "/ffmpeg-core.js", "text/javascript"),
+          fetchAsBlobURL(base + "/ffmpeg-core.wasm", "application/wasm")
+        ]);
+
+        await ffmpeg.load({ coreURL, wasmURL });
+        state.ffmpeg = ffmpeg;
+        console.info("[TIKDOWN] FFmpeg loaded from", base);
+        return ffmpeg;
+      } catch (error) {
+        const detail = (error?.name || "Error") + ": " + (error?.message || String(error));
+        errors.push(base + " — " + detail);
+        console.warn("[TIKDOWN] FFmpeg source failed:", base, error);
+        try { ffmpeg.terminate(); } catch {}
+      } finally {
+        if (coreURL) URL.revokeObjectURL(coreURL);
+        if (wasmURL) URL.revokeObjectURL(wasmURL);
+      }
+    }
+
+    throw new Error(errors.join(" | ") || "No FFmpeg source could be loaded.");
   })();
 
   try {
     return await state.ffmpegLoading;
   } catch (error) {
     state.ffmpeg = null;
-    throw new Error("Media engine gagal dimuat. Periksa koneksi lalu coba lagi. " + (error?.message || ""));
+    console.error("[TIKDOWN] Media engine failed to load:", error);
+    throw new Error(
+      "Media engine gagal dimuat. Coba koneksi lain atau refresh halaman. Detail: " +
+      (error?.message || String(error))
+    );
   } finally {
     state.ffmpegLoading = null;
   }
