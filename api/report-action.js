@@ -7,9 +7,9 @@ const STATUS = {
     subject: "Your report has been accepted",
     color: "#238b62",
     variants: [
-      "We have reviewed the details you shared and accepted your report. It has been added to our support review queue so the issue can be assessed carefully.",
-      "Your submission has passed our initial review. Thank you for explaining what happened; the report is now accepted for follow-up by the TIKDOWN team.",
-      "We have recorded your feedback and accepted this report for further attention. The information you provided will help us understand where the experience can improve."
+      "We have reviewed the details you shared and accepted your report. It has been added to our support review queue so the issue can be assessed carefully.\\n\\nAcceptance means the report is ready for follow-up; it does not mean a fix has already been released. We will use the reference number below when checking this submission.",
+      "Your submission has passed our initial review. Thank you for explaining what happened; the report is now accepted for follow-up by the TIKDOWN team.\\n\\nWe will assess the behaviour you described and consider whether it can be reproduced. Your report reference is included below so the update can be matched to the right submission.",
+      "We have recorded your feedback and accepted this report for further attention. The information you provided will help us understand where the experience can improve.\\n\\nOur next step is to review the issue in context. We appreciate the time you took to send a clear report."
     ]
   },
   declined: {
@@ -17,9 +17,9 @@ const STATUS = {
     subject: "An update about your report",
     color: "#b94155",
     variants: [
-      "After reviewing the information submitted, we are unable to proceed with this report at this time. The issue may need more detail or a reproducible example before it can be verified.",
-      "We have reviewed your submission carefully. Unfortunately, it does not currently contain enough information for our team to take it forward. This does not make your feedback unimportant.",
-      "Thank you for sharing the issue with us. We cannot accept this report for action in its current form, as we are not yet able to verify the problem from the details provided."
+      "After reviewing the information submitted, we are unable to proceed with this report at this time. The issue may need more detail or a reproducible example before it can be verified.\\n\\nYou can submit a new report with the steps you followed, what you expected to happen, and what happened instead. A screenshot can also help when it does not contain private information.",
+      "We have reviewed your submission carefully. Unfortunately, it does not currently contain enough information for our team to take it forward. This does not make your feedback unimportant.\\n\\nShould you send another report, please include the affected feature and the exact sequence that leads to the problem. This will make it easier for the team to check.",
+      "Thank you for sharing the issue with us. We cannot accept this report for action in its current form, as we are not yet able to verify the problem from the details provided.\\n\\nYou are welcome to send a clearer report if you can reproduce the issue. Please avoid including passwords, verification codes, or other private account details."
     ]
   },
   in_progress: {
@@ -27,9 +27,9 @@ const STATUS = {
     subject: "Your report is being reviewed",
     color: "#b7812d",
     variants: [
-      "Your report is now in progress. Our team is looking into the details and checking what may be causing the issue. We will share another update when there is meaningful progress.",
-      "We have started reviewing your submission. The report is currently being investigated, and the information you provided is being used to guide the next checks.",
-      "Your report has moved into the active review stage. We are checking the behaviour you described and will provide a follow-up when we have a useful update."
+      "Your report is now in progress. Our team is looking into the details and checking what may be causing the issue. We will share another update when there is meaningful progress.\\n\\nThe investigation may involve checking the affected workflow and comparing it with the behaviour described in your report. Thank you for your patience while we review it.",
+      "We have started reviewing your submission. The report is currently being investigated, and the information you provided is being used to guide the next checks.\\n\\nThere is no confirmed resolution yet, but the issue is now in the active review queue. We will contact you again when we have a useful update.",
+      "Your report has moved into the active review stage. We are checking the behaviour you described and will provide a follow-up when we have a useful update.\\n\\nYour reference number below can help identify this report if you need to reply to this message."
     ]
   }
 };
@@ -98,18 +98,21 @@ function makeReply(payload, statusInfo, variantIndex) {
   const reference = htmlEscape(payload.reportId.slice(0, 8).toUpperCase());
   const detail = statusInfo.variants[variantIndex % statusInfo.variants.length];
   const color = statusInfo.color;
+  const detailHtml = String(detail).split(/\\n{2,}/).map((paragraph) =>
+    '<p style="margin:0 0 13px;color:#e0e1e8;font-size:14px;line-height:1.8">' + htmlEscape(paragraph) + '</p>'
+  ).join("");
   const html = [
     '<!doctype html><html lang="en"><body style="margin:0;padding:0;background:#0d0f14;font-family:Arial,Helvetica,sans-serif;color:#f2f1f4">',
     '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#0d0f14;padding:32px 12px"><tr><td align="center">',
     '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:640px;background:#15171e;border:1px solid #30323d;border-radius:18px;overflow:hidden">',
     '<tr><td style="padding:25px 28px;border-bottom:1px solid #30323d;background:#191b23">',
     '<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td width="38" height="38" align="center" valign="middle" style="background:#b52d4b;border-radius:11px;color:#fff;font-weight:900;font-size:18px">T</td><td style="padding-left:12px;color:#f5f2f5;font-size:16px;font-weight:900;letter-spacing:2px">TIK<span style="color:#ff8296">DOWN</span></td></tr></table>',
-    '<div style="margin-top:18px;color:#ff8194;font-size:10px;font-weight:700;letter-spacing:2px">SUPPORT CHANNEL / REPORT UPDATE</div>',
+    '<div style="margin-top:18px;color:#ff8194;font-size:10px;font-weight:700;letter-spacing:2px">TIKDOWN SUPPORT / DOWNLOADER REPORT</div>',
     '</td></tr><tr><td style="padding:34px 28px 30px">',
     '<div style="display:inline-block;padding:7px 11px;border:1px solid ', color, '66;border-radius:30px;background:', color, '19;color:', color, ';font-size:10px;font-weight:800;letter-spacing:1px">', htmlEscape(statusInfo.label.toUpperCase()), '</div>',
     '<h1 style="margin:19px 0 9px;color:#fff;font-size:30px;line-height:1.12;letter-spacing:-.8px">Thank you for reporting.</h1>',
     '<p style="margin:0 0 21px;color:#aaaeb9;font-size:14px;line-height:1.7">Hello ', name, ', we appreciate you taking the time to send feedback to TIKDOWN.</p>',
-    '<p style="margin:0;color:#e0e1e8;font-size:14px;line-height:1.8">', htmlEscape(detail), '</p>',
+    detailHtml,
     '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:26px;background:#1d2029;border:1px solid #343743;border-radius:12px"><tr><td style="padding:17px 18px">',
     '<div style="color:#858b98;font-size:10px;letter-spacing:1.5px;font-weight:700">REPORT SUMMARY</div>',
     '<div style="margin-top:12px;color:#a9aebb;font-size:11px">REFERENCE</div><div style="margin-top:3px;color:#f4f2f5;font-size:13px;font-weight:700">', reference, '</div>',
