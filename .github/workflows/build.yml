@@ -20,9 +20,7 @@ jobs:
         run: |
           node --check src/main.js
           node --check api/resolve.js
-          node --check api/limit-status.js
           node --check api/media.js
-          node --check lib/limit.js
       - name: Install dependencies
         run: npm install
       - name: Build site
