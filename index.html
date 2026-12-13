@@ -258,6 +258,36 @@
         </div>
       </section>
 
+      <section class="terminal-shell panel" id="terminalShell" aria-label="TIKDOWN live activity console">
+        <div class="terminal-dock">
+          <div class="terminal-dock-meta">
+            <span class="terminal-icon" aria-hidden="true">&gt;_</span>
+            <span class="terminal-dock-title">LIVE CONSOLE</span>
+            <span class="terminal-status" id="terminalStatus" data-state="ready">STANDBY</span>
+            <span class="terminal-count" id="terminalCount">0 EVENTS</span>
+          </div>
+          <button class="terminal-toggle" id="terminalToggle" type="button" aria-controls="terminalBody" aria-expanded="false">Show console</button>
+        </div>
+        <div class="terminal-body" id="terminalBody" hidden inert>
+          <div class="terminal-toolbar">
+            <div class="terminal-stream-label"><span class="terminal-stream-dot"></span> EVENT STREAM <span id="terminalOperation">READY</span></div>
+            <div class="terminal-actions">
+              <button type="button" id="terminalClear">Clear</button>
+              <button type="button" id="terminalExpand">Expand</button>
+            </div>
+          </div>
+          <div class="terminal-progress-wrap" id="terminalProgressWrap" hidden>
+            <div class="terminal-progress-meta"><span id="terminalProgressLabel">Transfer</span><strong id="terminalProgressValue">—</strong></div>
+            <div class="terminal-progress-track"><span id="terminalProgressFill"></span></div>
+          </div>
+          <div class="terminal-log" id="terminalLog" role="log" aria-live="off" aria-label="Live application event log">
+            <div class="terminal-empty" id="terminalEmpty">Waiting for a real Analyze, Preview, or Download event…</div>
+          </div>
+          <p class="terminal-footnote">Events are captured from actual application steps. Media URLs and credentials are hidden.</p>
+          <span class="terminal-sr-only" id="terminalAnnouncement" aria-live="polite" aria-atomic="true"></span>
+        </div>
+      </section>
+
       <div id="notice" class="notice" role="status" hidden></div>
       <footer class="footer">
         <span>© 2026 TIKDOWN / CFSTUDIO</span>
