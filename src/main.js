@@ -852,7 +852,7 @@ async function downloadCurrent() {
   showNotice("Preparing " + filename + ".", "info");
 
   try {
-    const sourceUrl = mediaProxyUrl(remoteUrl, filename, false);
+    let sourceUrl = mediaProxyUrl(remoteUrl, filename, false);
     setProgress({
       title: "Downloading source media",
       stage: "Receiving media bytes",
@@ -861,7 +861,7 @@ async function downloadCurrent() {
       stageKey: "transfer"
     });
 
-    const sourceBlob = await fetchBlobWithProgress(sourceUrl, (percent, received, total) => {
+    const reportTransfer = (percent, received, total) => {
       setProgress({
         title: "Downloading source media",
         stage: "Receiving media bytes",
@@ -869,7 +869,21 @@ async function downloadCurrent() {
         percent,
         stageKey: "transfer"
       });
-    });
+    };
+    let sourceBlob = await fetchBlobWithProgress(sourceUrl, reportTransfer);
+
+    // Some provider responses can mislabel the HD field or return an audio stream.
+    // Never save an audio response with an .mp4 filename: retry the standard video URL.
+    if (!isMusic && /^audio\//i.test(sourceBlob.type || "")) {
+      const standardUrl = state.media.media.standard;
+      if (state.quality === "hd" && standardUrl && standardUrl !== remoteUrl) {
+        showNotice("HD source returned audio. Retrying with the standard video source.", "info");
+        sourceBlob = await fetchBlobWithProgress(mediaProxyUrl(standardUrl, filename, false), reportTransfer);
+      }
+      if (/^audio\//i.test(sourceBlob.type || "")) {
+        throw new Error("Provider returned an audio stream instead of video. No MP4 was saved. Try Standard quality or another link.");
+      }
+    }
 
     let outputBlob = sourceBlob;
     const needsVideoProcessing = !isMusic && ($("#compressVideo").checked || $("#muteVideo").checked);
