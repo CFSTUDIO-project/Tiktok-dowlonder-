@@ -57,6 +57,7 @@ try {
 
 function setTerminalStatus(status, label) {
   terminalElements.status.dataset.state = status;
+  terminalElements.shell.dataset.state = status;
   terminalElements.status.textContent = label || ({
     ready: "STANDBY",
     running: "RUNNING",
