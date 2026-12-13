@@ -14,7 +14,15 @@ const state = {
   noticeTimer: null,
   photoItems: [],
   photoSelection: new Set(),
-  previewToken: 0
+  previewToken: 0,
+  terminal: {
+    visible: false,
+    userHidden: false,
+    expanded: false,
+    operation: null,
+    warningCount: 0,
+    hideTimer: null
+  }
 };
 
 const form = $("#analyzeForm");
@@ -24,6 +32,219 @@ const resultSection = $("#resultSection");
 const progressSection = $("#progressSection");
 const notice = $("#notice");
 const downloadButton = $("#downloadButton");
+
+const terminalElements = {
+  shell: $("#terminalShell"),
+  body: $("#terminalBody"),
+  toggle: $("#terminalToggle"),
+  expand: $("#terminalExpand"),
+  clear: $("#terminalClear"),
+  log: $("#terminalLog"),
+  empty: $("#terminalEmpty"),
+  status: $("#terminalStatus"),
+  operation: $("#terminalOperation"),
+  count: $("#terminalCount"),
+  progressWrap: $("#terminalProgressWrap"),
+  progressLabel: $("#terminalProgressLabel"),
+  progressValue: $("#terminalProgressValue"),
+  progressFill: $("#terminalProgressFill"),
+  announcement: $("#terminalAnnouncement")
+};
+
+try {
+  state.terminal.userHidden = localStorage.getItem("tikdown:terminal-visibility") === "hidden";
+} catch {}
+
+function setTerminalStatus(status, label) {
+  terminalElements.status.dataset.state = status;
+  terminalElements.status.textContent = label || ({
+    ready: "STANDBY",
+    running: "RUNNING",
+    success: "COMPLETED",
+    warning: "WARNING",
+    error: "ERROR"
+  }[status] || "STANDBY");
+}
+
+function setTerminalVisible(visible, manual = false) {
+  state.terminal.visible = Boolean(visible);
+  if (manual) {
+    state.terminal.userHidden = !visible;
+    try {
+      localStorage.setItem("tikdown:terminal-visibility", visible ? "shown" : "hidden");
+    } catch {}
+  }
+
+  terminalElements.toggle.setAttribute("aria-expanded", String(Boolean(visible)));
+  terminalElements.toggle.textContent = visible ? "Hide console" : "Show console";
+  terminalElements.shell.classList.toggle("is-open", Boolean(visible));
+
+  if (visible) {
+    clearTimeout(state.terminal.hideTimer);
+    terminalElements.body.hidden = false;
+    terminalElements.body.inert = false;
+    requestAnimationFrame(() => terminalElements.body.classList.add("is-open"));
+  } else {
+    terminalElements.body.classList.remove("is-open");
+    terminalElements.body.inert = true;
+    clearTimeout(state.terminal.hideTimer);
+    state.terminal.hideTimer = setTimeout(() => {
+      if (!state.terminal.visible) terminalElements.body.hidden = true;
+    }, 320);
+  }
+}
+
+function terminalSafeMessage(value) {
+  return String(value ?? "")
+    .replace(/https?:\/\/[^\s"'<>]+/gi, "[external URL redacted]")
+    .replace(/(x-tikwmapi-key|authorization|cookie|set-cookie|api[_ -]?key|access[_ -]?token|secret)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, 320);
+}
+
+function logTerminal(message, level = "info") {
+  if (!terminalElements.log) return;
+  const safeMessage = terminalSafeMessage(message);
+  if (!safeMessage) return;
+
+  const log = terminalElements.log;
+  const wasNearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 44;
+  const line = document.createElement("div");
+  line.className = "terminal-line terminal-line--" + level;
+
+  const time = document.createElement("time");
+  time.className = "terminal-time";
+  time.dateTime = new Date().toISOString();
+  time.textContent = new Date().toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false
+  });
+
+  const badge = document.createElement("span");
+  badge.className = "terminal-level";
+  badge.textContent = ({ info: "INFO", success: "OK", warning: "WARN", error: "ERR" }[level] || "INFO");
+
+  const content = document.createElement("span");
+  content.className = "terminal-message";
+  content.textContent = safeMessage;
+  line.append(time, badge, content);
+  log.append(line);
+  terminalElements.empty.hidden = true;
+
+  while (log.querySelectorAll(".terminal-line").length > 120) {
+    log.querySelector(".terminal-line")?.remove();
+  }
+
+  const count = log.querySelectorAll(".terminal-line").length;
+  terminalElements.count.textContent = count + (count === 1 ? " EVENT" : " EVENTS");
+  if (wasNearBottom) log.scrollTop = log.scrollHeight;
+
+  if (level === "warning") {
+    state.terminal.warningCount += 1;
+    if (terminalElements.status.dataset.state !== "error") setTerminalStatus("warning");
+    terminalElements.announcement.textContent = "Warning: " + safeMessage;
+  } else if (level === "error") {
+    setTerminalStatus("error");
+    terminalElements.announcement.textContent = "Error: " + safeMessage;
+  }
+}
+
+function beginTerminalOperation(name) {
+  state.terminal.operation = name;
+  state.terminal.warningCount = 0;
+  terminalElements.progressWrap.hidden = true;
+  terminalElements.progressFill.classList.remove("is-indeterminate");
+  terminalElements.progressFill.style.width = "0%";
+  terminalElements.operation.textContent = name;
+  setTerminalStatus("running");
+  if (!state.terminal.userHidden) setTerminalVisible(true);
+  logTerminal(name + " started", "info");
+}
+
+function finishTerminalOperation(message) {
+  const hadWarnings = state.terminal.warningCount > 0;
+  logTerminal(message, hadWarnings ? "warning" : "success");
+  setTerminalStatus(hadWarnings ? "warning" : "success");
+  terminalElements.operation.textContent = hadWarnings ? "COMPLETED WITH NOTES" : "COMPLETED";
+  state.terminal.operation = null;
+}
+
+function failTerminalOperation(error) {
+  const message = error?.message || String(error || "Unknown error");
+  logTerminal("Operation stopped: " + message, "error");
+  setTerminalStatus("error");
+  terminalElements.operation.textContent = "STOPPED";
+  state.terminal.operation = null;
+}
+
+function updateTerminalProgress(label, percent, received = null, total = null) {
+  terminalElements.progressWrap.hidden = false;
+  terminalElements.progressLabel.textContent = label;
+  if (Number.isFinite(percent)) {
+    const value = Math.max(0, Math.min(100, percent));
+    terminalElements.progressFill.classList.remove("is-indeterminate");
+    terminalElements.progressFill.style.width = value.toFixed(1) + "%";
+    terminalElements.progressValue.textContent = Math.round(value) + "%";
+  } else {
+    terminalElements.progressFill.classList.add("is-indeterminate");
+    terminalElements.progressFill.style.width = "34%";
+    terminalElements.progressValue.textContent = received !== null
+      ? formatBytes(received) + " received"
+      : "Receiving";
+  }
+  if (received !== null && total) {
+    terminalElements.progressValue.textContent = Number.isFinite(percent)
+      ? Math.round(percent) + "% · " + formatBytes(received) + " / " + formatBytes(total)
+      : formatBytes(received) + " / " + formatBytes(total);
+  }
+}
+
+function createTerminalTransferReporter(label) {
+  let lastMilestone = 0;
+  let lastUnknownLogAt = 0;
+  let lastUnknownBytes = 0;
+  return (percent, received, total) => {
+    updateTerminalProgress(label, percent, received, total);
+    if (Number.isFinite(percent)) {
+      const milestone = Math.min(100, Math.floor(percent / 25) * 25);
+      if (milestone >= 25 && milestone > lastMilestone) {
+        lastMilestone = milestone;
+        const detail = total ? formatBytes(received) + " / " + formatBytes(total) : formatBytes(received) + " received";
+        logTerminal(label + " · " + milestone + "% · " + detail, milestone === 100 ? "success" : "info");
+      }
+    } else {
+      const now = Date.now();
+      if (received - lastUnknownBytes >= 1024 * 1024 || now - lastUnknownLogAt >= 2200) {
+        lastUnknownBytes = received;
+        lastUnknownLogAt = now;
+        logTerminal(label + " · " + formatBytes(received) + " received (total size not supplied)", "info");
+      }
+    }
+  };
+}
+
+function clearTerminalLog() {
+  terminalElements.log.replaceChildren();
+  terminalElements.empty.hidden = false;
+  terminalElements.count.textContent = "0 EVENTS";
+  terminalElements.announcement.textContent = "";
+}
+
+terminalElements.toggle.addEventListener("click", () => {
+  setTerminalVisible(!state.terminal.visible, true);
+});
+terminalElements.expand.addEventListener("click", () => {
+  state.terminal.expanded = !state.terminal.expanded;
+  terminalElements.body.classList.toggle("is-expanded", state.terminal.expanded);
+  terminalElements.expand.textContent = state.terminal.expanded ? "Collapse" : "Expand";
+});
+terminalElements.clear.addEventListener("click", clearTerminalLog);
+setTerminalStatus("ready");
+logTerminal("Activity console initialized · waiting for an operation", "info");
 
 function setApiStatus(text, online = false) {
   $("#apiStatus").textContent = text;
@@ -166,6 +387,7 @@ function setPreviewSource() {
 
   const rejectCurrentSource = () => {
     if (token !== state.previewToken) return;
+    logTerminal("Preview source could not be decoded by the browser.", "warning");
 
     const hdWasSelected = state.quality === "hd" && Boolean(state.media?.media.hd);
     const standard = state.media?.media.standard;
@@ -197,6 +419,7 @@ function setPreviewSource() {
       return;
     }
     $("#videoEmpty").hidden = true;
+    logTerminal("Preview metadata loaded · " + video.videoWidth + "×" + video.videoHeight, "success");
   };
   video.onerror = rejectCurrentSource;
 
@@ -397,11 +620,13 @@ async function analyze(url) {
     stageKey: "analysis"
   });
 
+  logTerminal("Dispatching analysis request to /api/resolve", "info");
   const response = await fetch("/api/resolve", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ url, hd: true, rightsConsent: $("#rightsConsent").checked })
   });
+  logTerminal("Resolver responded · HTTP " + response.status, response.ok ? "info" : "warning");
   const result = await response.json().catch(() => ({}));
   if (!response.ok || !result.ok) {
     const error = new Error(result.error || "Video could not be analyzed.");
@@ -413,6 +638,12 @@ async function analyze(url) {
   }
 
   showQuota(result.quota);
+  logTerminal("TikTok media metadata parsed successfully", "success");
+  const availableMedia = result.data.media || {};
+  logTerminal("Standard video source: " + (availableMedia.standard ? "available" : "not supplied"), availableMedia.standard ? "success" : "warning");
+  logTerminal("HD video source: " + (availableMedia.hd ? "available" : "not supplied"), availableMedia.hd ? "success" : "warning");
+  if (availableMedia.music) logTerminal("Separate audio source: available", "success");
+  if (Array.isArray(result.data.images) && result.data.images.length) logTerminal("Photo slides detected · " + result.data.images.length + " item(s)", "success");
   setApiStatus("API connected", true);
   setProgress({
     title: "Analysis complete",
@@ -428,6 +659,7 @@ async function analyze(url) {
 
 async function fetchBlobWithProgress(url, onProgress) {
   const response = await fetch(url, { method: "GET", cache: "no-store" });
+  logTerminal("Media endpoint response · HTTP " + response.status, response.ok ? "info" : "warning");
   if (!response.ok) {
     let message = "Media transfer failed (" + response.status + ").";
     try {
@@ -608,6 +840,8 @@ async function downloadSelectedPhotos() {
   const safeId = String(state.media.id || "carousel").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "carousel";
   const totalTasks = selected.reduce((sum, item) => sum + 1 + (item.motionUrl ? 1 : 0), 0);
   let completedTasks = 0;
+  beginTerminalOperation("PHOTO EXPORT");
+  logTerminal("Selected " + selected.length + " photo slide(s)", "info");
   let totalBytes = 0;
   const maxExportBytes = 120 * 1024 * 1024;
 
@@ -622,9 +856,12 @@ async function downloadSelectedPhotos() {
 
     for (const item of selected) {
       const slide = String(item.index + 1).padStart(2, "0");
+      logTerminal("Requesting photo slide " + (item.index + 1), "info");
+      const imageReporter = createTerminalTransferReporter("Slide " + (item.index + 1) + " transfer");
       const imageBlob = await fetchBlobWithProgress(
         mediaProxyUrl(item.url, safeId + "_slide_" + slide, false),
         (percent, received, total) => {
+          imageReporter(percent, received, total);
           const taskProgress = Number.isFinite(percent) ? percent : 0;
           const overall = ((completedTasks + taskProgress / 100) / totalTasks) * 100;
           setProgress({
@@ -648,9 +885,12 @@ async function downloadSelectedPhotos() {
       completedTasks++;
 
       if (item.motionUrl) {
+        logTerminal("Requesting motion clip for slide " + (item.index + 1), "info");
+        const motionReporter = createTerminalTransferReporter("Slide " + (item.index + 1) + " motion transfer");
         const motionBlob = await fetchBlobWithProgress(
           mediaProxyUrl(item.motionUrl, safeId + "_slide_" + slide + "_motion.mp4", false),
           (percent, received, total) => {
+            motionReporter(percent, received, total);
             const taskProgress = Number.isFinite(percent) ? percent : 0;
             const overall = ((completedTasks + taskProgress / 100) / totalTasks) * 100;
             setProgress({
@@ -698,8 +938,12 @@ async function downloadSelectedPhotos() {
       percent: 100,
       stageKey: "export"
     });
+    logTerminal("Prepared " + files.length + " export file(s) · " + formatBytes(totalBytes), "success");
+    logTerminal("Browser download handoff triggered", "success");
+    finishTerminalOperation("Photo export finished");
   } catch (error) {
     console.error(error);
+    failTerminalOperation(error);
     showNotice(error?.message || "Could not download the selected slides.", "error");
     setProgress({
       title: "Photo export could not finish",
@@ -720,6 +964,7 @@ async function loadFFmpeg() {
   if (state.ffmpegLoading) return state.ffmpegLoading;
 
   state.ffmpegLoading = (async () => {
+    logTerminal("Loading FFmpeg WebAssembly engine", "info");
     setProgress({
       title: "Loading media engine",
       stage: "Loading FFmpeg WebAssembly",
@@ -759,6 +1004,7 @@ async function loadFFmpeg() {
     }
 
     for (const base of sources) {
+      logTerminal("Trying FFmpeg source · " + new URL(base).hostname, "info");
       const ffmpeg = new FFmpeg();
       let coreURL = null;
       let wasmURL = null;
@@ -784,11 +1030,13 @@ async function loadFFmpeg() {
         await ffmpeg.load({ coreURL, wasmURL });
         state.ffmpeg = ffmpeg;
         console.info("[TIKDOWN] FFmpeg loaded from", base);
+        logTerminal("FFmpeg WebAssembly engine loaded", "success");
         return ffmpeg;
       } catch (error) {
         const detail = (error?.name || "Error") + ": " + (error?.message || String(error));
         errors.push(base + " — " + detail);
         console.warn("[TIKDOWN] FFmpeg source failed:", base, error);
+        logTerminal("FFmpeg source failed · trying the next configured mirror", "warning");
         try { ffmpeg.terminate(); } catch {}
       } finally {
         if (coreURL) URL.revokeObjectURL(coreURL);
@@ -815,6 +1063,7 @@ async function loadFFmpeg() {
 
 async function encodeVideo(inputBlob, filename) {
   const ffmpeg = await loadFFmpeg();
+  logTerminal("Video re-encoding started · H.264 output", "info");
   const inputName = "input-source.mp4";
   const outputName = "output-video.mp4";
   const quality = Number($("#videoQuality").value);
@@ -847,6 +1096,7 @@ async function encodeVideo(inputBlob, filename) {
         percent: Math.max(0, Math.min(100, progress * 100)),
         stageKey: "process"
       });
+      updateTerminalProgress("H.264 video encoding", progress * 100);
     }
   };
   ffmpeg.on("progress", onProgress);
@@ -859,11 +1109,14 @@ async function encodeVideo(inputBlob, filename) {
   const output = await ffmpeg.readFile(outputName);
   await ffmpeg.deleteFile(inputName).catch(() => {});
   await ffmpeg.deleteFile(outputName).catch(() => {});
+  logTerminal("Video re-encoding completed · " + formatBytes(output.length), "success");
+  updateTerminalProgress("Video encoding", 100);
   return new Blob([output], { type: "video/mp4" });
 }
 
 async function encodeMusic(inputBlob) {
   const ffmpeg = await loadFFmpeg();
+  logTerminal("Audio re-encoding started · MP3", "info");
   const inputName = "input-audio";
   const outputName = "output-audio.mp3";
   const bitrate = $("#audioBitrate").value;
@@ -887,6 +1140,7 @@ async function encodeMusic(inputBlob) {
         percent: Math.max(0, Math.min(100, progress * 100)),
         stageKey: "process"
       });
+      updateTerminalProgress("MP3 audio encoding", progress * 100);
     }
   };
   ffmpeg.on("progress", onProgress);
@@ -899,12 +1153,15 @@ async function encodeMusic(inputBlob) {
   const output = await ffmpeg.readFile(outputName);
   await ffmpeg.deleteFile(inputName).catch(() => {});
   await ffmpeg.deleteFile(outputName).catch(() => {});
+  logTerminal("Audio re-encoding completed · " + formatBytes(output.length), "success");
+  updateTerminalProgress("MP3 audio encoding", 100);
   return new Blob([output], { type: "audio/mpeg" });
 }
 
 
 async function encodeVideoCompatibility(inputBlob) {
   const ffmpeg = await loadFFmpeg();
+  logTerminal("HD compatibility conversion started · H.264", "info");
   const inputName = "hd-compat-source.mp4";
   const outputName = "hd-compat-output.mp4";
 
@@ -939,6 +1196,7 @@ async function encodeVideoCompatibility(inputBlob) {
     if (!output || !output.length) {
       throw new Error("The compatibility encoder produced an empty file.");
     }
+    logTerminal("HD compatibility conversion completed · " + formatBytes(output.length), "success");
     return new Blob([output], { type: "video/mp4" });
   } finally {
     await ffmpeg.deleteFile(inputName).catch(() => {});
@@ -968,6 +1226,8 @@ async function downloadCurrent() {
 
   const ext = isMusic ? "mp3" : "mp4";
   const filename = randomFilename(ext);
+  beginTerminalOperation(isMusic ? "MUSIC DOWNLOAD" : "VIDEO DOWNLOAD");
+  logTerminal("Selected source · " + (isMusic ? "audio" : state.quality.toUpperCase() + " video"), "info");
   setBusy(downloadButton, true, "Preparing download…");
   showNotice("Preparing " + filename + ".", "info");
 
@@ -981,7 +1241,9 @@ async function downloadCurrent() {
       stageKey: "transfer"
     });
 
+    const reportTerminalTransfer = createTerminalTransferReporter("Media transfer");
     const reportTransfer = (percent, received, total) => {
+      reportTerminalTransfer(percent, received, total);
       setProgress({
         title: "Downloading source media",
         stage: "Receiving media bytes",
@@ -990,7 +1252,9 @@ async function downloadCurrent() {
         stageKey: "transfer"
       });
     };
+    logTerminal("Requesting selected media source through /api/media", "info");
     let sourceBlob = await fetchBlobWithProgress(sourceUrl, reportTransfer);
+    logTerminal("Source bytes received · " + formatBytes(sourceBlob.size) + " · " + (sourceBlob.type || "unknown MIME type"), "success");
     let usedHdSource = !isMusic && state.quality === "hd" && Boolean(state.media.media.hd);
 
     // Some provider responses can mislabel the HD field or return an audio stream.
@@ -998,6 +1262,7 @@ async function downloadCurrent() {
     if (!isMusic && /^audio\//i.test(sourceBlob.type || "")) {
       const standardUrl = state.media.media.standard;
       if (state.quality === "hd" && standardUrl && standardUrl !== remoteUrl) {
+        logTerminal("HD endpoint returned an audio MIME type; retrying Standard video", "warning");
         showNotice("HD source returned audio. Retrying with the standard video source.", "info");
         sourceBlob = await fetchBlobWithProgress(mediaProxyUrl(standardUrl, filename, false), reportTransfer);
         usedHdSource = false;
@@ -1018,6 +1283,7 @@ async function downloadCurrent() {
           throw new Error("The selected source does not contain a playable video track, and no separate Standard video source is available.");
         }
 
+        logTerminal("HD video validation failed; requesting Standard fallback", "warning");
         showNotice("HD source is not a usable video. Fetching the Standard video source instead.", "info");
         const standardBlob = await fetchBlobWithProgress(
           mediaProxyUrl(standardUrl, filename, false),
@@ -1039,6 +1305,7 @@ async function downloadCurrent() {
           throw new Error("Neither HD nor Standard returned a playable video stream. No MP4 was saved.");
         }
 
+        logTerminal("Standard fallback passed video validation", "success");
         state.media.media.hd = null;
         state.quality = "standard";
         $("#hdQuality").disabled = true;
@@ -1075,11 +1342,14 @@ async function downloadCurrent() {
       stageKey: "export"
     });
     saveBlob(outputBlob, filename);
+    logTerminal("File handed to the browser download manager · " + filename, "success");
     state.completed[state.tab] = true;
     updateDownloadLabel();
     showNotice("Download started: " + filename, "success");
+    finishTerminalOperation("Export handoff completed");
   } catch (error) {
     console.error(error);
+    failTerminalOperation(error);
     showNotice(error?.message || "Download failed. Please try again.", "error");
     setProgress({
       title: "Download could not finish",
@@ -1108,6 +1378,8 @@ form.addEventListener("submit", async (event) => {
     return;
   }
 
+  beginTerminalOperation("ANALYZE");
+  logTerminal("TikTok URL passed local format validation", "success");
   setBusy(analyzeButton, true, "Analyzing…");
   setApiStatus("Connecting…", false);
   resultSection.hidden = true;
@@ -1117,8 +1389,11 @@ form.addEventListener("submit", async (event) => {
   state.photoSelection.clear();
   try {
     await analyze(url);
+    logTerminal("Analysis results rendered in the page", "success");
+    finishTerminalOperation("Analysis completed");
     showNotice("Video details loaded. Review the preview and choose your export.", "success");
   } catch (error) {
+    failTerminalOperation(error);
     setApiStatus("API unavailable", false);
     showQuota(error.quota);
     showNotice(error.message || "Analysis failed. Try again later.", "error");
@@ -1140,6 +1415,7 @@ document.querySelectorAll(".mode-tab").forEach(button => button.addEventListener
 document.querySelectorAll(".quality-card").forEach(button => button.addEventListener("click", () => {
   if (!state.media || button.disabled) return;
   state.quality = button.dataset.quality;
+  logTerminal("Video quality selected · " + state.quality.toUpperCase(), "info");
   document.querySelectorAll(".quality-card").forEach(item => item.classList.toggle("selected", item === button));
   state.completed.video = false;
   setPreviewSource();
