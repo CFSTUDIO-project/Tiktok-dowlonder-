@@ -179,6 +179,7 @@ export default async function handler(req, res) {
 
   const apiKey = process.env.RESEND_API_KEY;
   const recipient = process.env.REPORT_TO_EMAIL;
+  // The Resend sandbox sender is restricted to the Resend account owner inbox.
   const sender = process.env.REPORT_FROM_EMAIL;
   if (!apiKey || !recipient || !sender) {
     return json(res, 503, {
