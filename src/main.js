@@ -1,5 +1,6 @@
 import { FFmpeg } from "@ffmpeg/ffmpeg";
 import "./style.css";
+import "./smart-lyrics.js";
 
 const $ = (selector) => document.querySelector(selector);
 const state = {
