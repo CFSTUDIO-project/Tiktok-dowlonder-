@@ -229,7 +229,7 @@ export default async function handler(req, res) {
     if (!upstream.ok) {
       const providerError = await upstream.json().catch(() => ({}));
       const conflict = upstream.status === 409;
-      console.error("[TIKDOWN report action] Provider rejected status email:", upstream.status, providerError?.name || "unknown");
+      console.error("[TIKDOWN report action] Provider rejected status email:", upstream.status, providerError?.name || "unknown", String(providerError?.message || "No provider message").slice(0, 240), providerError?.statusCode || "");
       return page(
         res,
         conflict ? 409 : 502,
