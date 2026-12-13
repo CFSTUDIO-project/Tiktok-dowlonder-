@@ -13,7 +13,8 @@ const state = {
   progressListener: null,
   noticeTimer: null,
   photoItems: [],
-  photoSelection: new Set()
+  photoSelection: new Set(),
+  previewToken: 0
 };
 
 const form = $("#analyzeForm");
@@ -160,7 +161,45 @@ function setPreviewSource() {
     : (state.media.media.standard || state.media.media.hd);
   const video = $("#videoPreview");
   const cover = state.media.cover || "";
+  const token = ++state.previewToken;
   video.poster = cover;
+
+  const rejectCurrentSource = () => {
+    if (token !== state.previewToken) return;
+
+    const hdWasSelected = state.quality === "hd" && Boolean(state.media?.media.hd);
+    const standard = state.media?.media.standard;
+    if (hdWasSelected && standard && standard !== chosen) {
+      // Do not keep presenting an audio-only or undecodable HD URL as a video.
+      state.media.media.hd = null;
+      state.quality = "standard";
+      $("#hdQuality").disabled = true;
+      $("#hdQuality").classList.remove("selected");
+      $("#standardQuality").classList.add("selected");
+      setPreviewSource();
+      updateDownloadLabel();
+      showNotice("The HD source did not provide a playable video track. Switched to the Standard video preview.", "info");
+      return;
+    }
+
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    $("#videoEmpty").textContent = "This source did not provide a playable video. Try another TikTok link.";
+    $("#videoEmpty").hidden = false;
+    showNotice("TikTok did not return a playable video stream for this source.", "error");
+  };
+
+  video.onloadedmetadata = () => {
+    if (token !== state.previewToken) return;
+    if (!(video.videoWidth > 0 && video.videoHeight > 0)) {
+      rejectCurrentSource();
+      return;
+    }
+    $("#videoEmpty").hidden = true;
+  };
+  video.onerror = rejectCurrentSource;
+
   if (chosen) {
     video.removeAttribute("aria-label");
     $("#videoEmpty").textContent = "Video preview unavailable";
@@ -418,6 +457,43 @@ async function fetchBlobWithProgress(url, onProgress) {
   }
   onProgress(100, received, total || received);
   return new Blob(chunks, { type });
+}
+
+
+async function hasPlayableVideoTrack(blob, timeoutMs = 15000) {
+  if (!(blob instanceof Blob) || !blob.size) return false;
+
+  const objectUrl = URL.createObjectURL(blob);
+  const probe = document.createElement("video");
+  probe.preload = "metadata";
+  probe.muted = true;
+  probe.playsInline = true;
+
+  try {
+    return await new Promise((resolve) => {
+      let settled = false;
+      const finish = (valid) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        probe.onloadedmetadata = null;
+        probe.onerror = null;
+        probe.pause();
+        probe.removeAttribute("src");
+        probe.load();
+        URL.revokeObjectURL(objectUrl);
+        resolve(Boolean(valid));
+      };
+      const timer = setTimeout(() => finish(false), timeoutMs);
+      probe.onloadedmetadata = () => finish(probe.videoWidth > 0 && probe.videoHeight > 0);
+      probe.onerror = () => finish(false);
+      probe.src = objectUrl;
+      probe.load();
+    });
+  } catch {
+    URL.revokeObjectURL(objectUrl);
+    return false;
+  }
 }
 
 function saveBlob(blob, filename) {
@@ -754,7 +830,7 @@ async function encodeVideo(inputBlob, filename) {
   });
 
   await ffmpeg.writeFile(inputName, new Uint8Array(await inputBlob.arrayBuffer()));
-  const args = ["-i", inputName, "-c:v", "libx264", "-preset", "ultrafast", "-crf", String(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
+  const args = ["-i", inputName, "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "ultrafast", "-crf", String(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
   if ($("#muteVideo").checked) {
     args.push("-an");
   } else {
@@ -935,15 +1011,60 @@ async function downloadCurrent() {
     const needsVideoProcessing = !isMusic && ($("#compressVideo").checked || $("#muteVideo").checked);
     const needsAudioProcessing = isMusic && $("#compressAudio").checked;
 
-    if (needsVideoProcessing) {
-      outputBlob = await encodeVideo(sourceBlob, filename);
-    } else if (!isMusic && usedHdSource) {
+    if (!isMusic) {
+      const standardUrl = state.media.media.standard;
+      const useStandardFallback = async () => {
+        if (!standardUrl || standardUrl === remoteUrl) {
+          throw new Error("The selected source does not contain a playable video track, and no separate Standard video source is available.");
+        }
+
+        showNotice("HD source is not a usable video. Fetching the Standard video source instead.", "info");
+        const standardBlob = await fetchBlobWithProgress(
+          mediaProxyUrl(standardUrl, filename, false),
+          reportTransfer
+        );
+        if (/^audio\\//i.test(standardBlob.type || "")) {
+          throw new Error("TikTok's Standard source also returned audio instead of video. No MP4 was saved.");
+        }
+
+        let standardOutput = standardBlob;
+        if (needsVideoProcessing) {
+          standardOutput = await encodeVideo(standardBlob, filename);
+        } else if (!(await hasPlayableVideoTrack(standardBlob))) {
+          // A compatible remux/encode can make a real video stream playable on this device.
+          standardOutput = await encodeVideoCompatibility(standardBlob);
+        }
+
+        if (!(await hasPlayableVideoTrack(standardOutput))) {
+          throw new Error("Neither HD nor Standard returned a playable video stream. No MP4 was saved.");
+        }
+
+        state.media.media.hd = null;
+        state.quality = "standard";
+        $("#hdQuality").disabled = true;
+        $("#hdQuality").classList.remove("selected");
+        $("#standardQuality").classList.add("selected");
+        setPreviewSource();
+        updateDownloadLabel();
+        return standardOutput;
+      };
+
       try {
-        outputBlob = await encodeVideoCompatibility(sourceBlob);
-      } catch (error) {
-        throw new Error("HD video could not be converted to a compatible MP4. Try Standard quality. " + (error?.message || ""));
+        if (needsVideoProcessing) {
+          outputBlob = await encodeVideo(sourceBlob, filename);
+        } else if (usedHdSource) {
+          outputBlob = await encodeVideoCompatibility(sourceBlob);
+        }
+
+        if (!(await hasPlayableVideoTrack(outputBlob))) {
+          throw new Error("The selected source did not contain a playable video track.");
+        }
+      } catch (videoError) {
+        if (!usedHdSource) throw videoError;
+        outputBlob = await useStandardFallback();
       }
     }
+
     if (needsAudioProcessing) outputBlob = await encodeMusic(sourceBlob);
 
     setProgress({
