@@ -15,6 +15,7 @@ const state = {
   photoItems: [],
   photoSelection: new Set(),
   previewToken: 0,
+  previewTimer: null,
   terminal: {
     visible: false,
     userHidden: false,
@@ -378,73 +379,92 @@ function showQuota(quota) {
 
 function setPreviewSource() {
   if (!state.media) return;
-  const chosen = state.quality === "hd"
-    ? (state.media.media.hd || state.media.media.standard)
-    : (state.media.media.standard || state.media.media.hd);
+
+  const requestedQuality = state.quality;
+  const media = state.media.media || {};
+  const chosen = requestedQuality === "hd"
+    ? (media.hd || media.standard)
+    : (media.standard || media.hd);
   const video = $("#videoPreview");
-  const cover = state.media.cover || "";
   const token = ++state.previewToken;
-  video.poster = cover;
 
-  const rejectCurrentSource = () => {
+  clearTimeout(state.previewTimer);
+  video.pause();
+  video.onloadedmetadata = null;
+  video.onloadeddata = null;
+  video.onerror = null;
+  video.removeAttribute("src");
+  video.load();
+  video.poster = state.media.cover || "";
+
+  const failPreview = (message) => {
     if (token !== state.previewToken) return;
-    logTerminal("Preview source could not be decoded by the browser.", "warning");
-
-    const hdWasSelected = state.quality === "hd" && Boolean(state.media?.media.hd);
-    const standard = state.media?.media.standard;
-    if (hdWasSelected && standard && standard !== chosen) {
-      // Do not keep presenting an audio-only or undecodable HD URL as a video.
-      state.media.media.hd = null;
-      state.quality = "standard";
-      $("#hdQuality").disabled = true;
-      $("#hdQuality").classList.remove("selected");
-      $("#standardQuality").classList.add("selected");
-      setPreviewSource();
-      updateDownloadLabel();
-      showNotice("The HD source did not provide a playable video track. Switched to the Standard video preview.", "info");
-      return;
-    }
-
+    clearTimeout(state.previewTimer);
     video.pause();
     video.removeAttribute("src");
     video.load();
-    $("#videoEmpty").textContent = "This source did not provide a playable video. Try another TikTok link.";
-    $("#videoEmpty").hidden = false;
-    showNotice("TikTok did not return a playable video stream for this source.", "error");
-  };
+    logTerminal("Preview source could not be loaded.", "warning");
 
-  video.onloadedmetadata = () => {
-    if (token !== state.previewToken) return;
-    if (!(video.videoWidth > 0 && video.videoHeight > 0)) {
-      rejectCurrentSource();
+    // A temporary HD preview failure must not erase the actual HD download URL.
+    // Fall back visually, but keep HD available so the user can retry it.
+    if (requestedQuality === "hd" && media.standard && chosen !== media.standard) {
+      state.quality = "standard";
+      $("#standardQuality").classList.add("selected");
+      $("#hdQuality").classList.remove("selected");
+      state.completed.video = false;
+      updateDownloadLabel();
+      showNotice("HD preview could not load. Switched to Standard; HD is still available to retry.", "info");
+      setPreviewSource();
       return;
     }
-    $("#videoEmpty").hidden = true;
-    logTerminal("Preview metadata loaded · " + video.videoWidth + "×" + video.videoHeight, "success");
+
+    $("#videoEmpty").textContent = message || "This video preview could not be loaded. Try another link or switch quality.";
+    $("#videoEmpty").hidden = false;
+    showNotice("The video preview could not be loaded. Check your connection or try another quality.", "error");
   };
-  video.onerror = rejectCurrentSource;
 
   if (chosen) {
-    video.removeAttribute("aria-label");
-    $("#videoEmpty").textContent = "Video preview unavailable";
+    $("#videoEmpty").textContent = "Loading preview…";
+    $("#videoEmpty").hidden = false;
+
+    video.onloadedmetadata = () => {
+      if (token !== state.previewToken) return;
+      if (!(video.videoWidth > 0 && video.videoHeight > 0)) {
+        failPreview("The selected source did not return a valid video stream.");
+        return;
+      }
+      clearTimeout(state.previewTimer);
+      $("#videoEmpty").hidden = true;
+      logTerminal("Preview metadata loaded · " + video.videoWidth + "×" + video.videoHeight, "success");
+    };
+
+    video.onloadeddata = () => {
+      if (token !== state.previewToken) return;
+      clearTimeout(state.previewTimer);
+      $("#videoEmpty").hidden = true;
+    };
+
+    video.onerror = () => failPreview("The selected video source could not be played. Try Standard quality or another link.");
+
     video.src = mediaProxyUrl(chosen, "preview.mp4", true);
     video.load();
-    $("#videoEmpty").hidden = true;
+    state.previewTimer = setTimeout(() => {
+      failPreview("Preview timed out while waiting for the video source. Check your connection and try again.");
+    }, 30_000);
   } else {
-    video.removeAttribute("src");
-    video.load();
     $("#videoEmpty").textContent = state.media.images?.length
       ? "Photo carousel detected — choose slides below."
       : "Video preview unavailable";
     $("#videoEmpty").hidden = false;
   }
 
-  const music = state.media.media.music;
+  const music = media.music;
   const audio = $("#audioPreview");
   if (music) {
     audio.src = mediaProxyUrl(music, "preview.mp3", true);
     audio.load();
   } else {
+    audio.pause();
     audio.removeAttribute("src");
     audio.load();
   }
@@ -659,37 +679,61 @@ async function analyze(url) {
 }
 
 async function fetchBlobWithProgress(url, onProgress) {
-  const response = await fetch(url, { method: "GET", cache: "no-store" });
-  logTerminal("Media endpoint response · HTTP " + response.status, response.ok ? "info" : "warning");
-  if (!response.ok) {
-    let message = "Media transfer failed (" + response.status + ").";
-    try {
-      const body = await response.json();
-      if (body.error) message = body.error;
-    } catch {}
-    throw new Error(message);
-  }
+  const controller = new AbortController();
+  let idleTimer = null;
+  const idleTimeoutMs = 60_000;
+  const refreshIdleTimeout = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => controller.abort(), idleTimeoutMs);
+  };
 
-  const total = Number(response.headers.get("content-length")) || null;
-  const type = response.headers.get("content-type") || "application/octet-stream";
-  if (!response.body) {
-    const blob = await response.blob();
-    onProgress(total ? 100 : null, blob.size, total);
-    return blob;
-  }
+  try {
+    refreshIdleTimeout();
+    const response = await fetch(url, {
+      method: "GET",
+      cache: "no-store",
+      signal: controller.signal
+    });
+    logTerminal("Media endpoint response · HTTP " + response.status, response.ok ? "info" : "warning");
+    if (!response.ok) {
+      let message = "Media transfer failed (" + response.status + ").";
+      try {
+        const body = await response.json();
+        if (body.error) message = body.error;
+      } catch {}
+      throw new Error(message);
+    }
 
-  const reader = response.body.getReader();
-  const chunks = [];
-  let received = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    received += value.byteLength;
-    onProgress(total && total > 0 ? (received / total) * 100 : null, received, total);
+    const total = Number(response.headers.get("content-length")) || null;
+    const type = response.headers.get("content-type") || "application/octet-stream";
+    if (!response.body) {
+      const blob = await response.blob();
+      onProgress(total ? 100 : null, blob.size, total);
+      return blob;
+    }
+
+    const reader = response.body.getReader();
+    const chunks = [];
+    let received = 0;
+    for (;;) {
+      refreshIdleTimeout();
+      const { done, value } = await reader.read();
+      if (done) break;
+      refreshIdleTimeout();
+      chunks.push(value);
+      received += value.byteLength;
+      onProgress(total && total > 0 ? (received / total) * 100 : null, received, total);
+    }
+    onProgress(100, received, total || received);
+    return new Blob(chunks, { type });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error("Media transfer stalled: no data arrived for 60 seconds. Check your connection and try again.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(idleTimer);
   }
-  onProgress(100, received, total || received);
-  return new Blob(chunks, { type });
 }
 
 
@@ -1160,51 +1204,6 @@ async function encodeMusic(inputBlob) {
 }
 
 
-async function encodeVideoCompatibility(inputBlob) {
-  const ffmpeg = await loadFFmpeg();
-  logTerminal("HD compatibility conversion started · H.264", "info");
-  const inputName = "hd-compat-source.mp4";
-  const outputName = "hd-compat-output.mp4";
-
-  setProgress({
-    title: "Making HD video compatible",
-    stage: "Converting video codec",
-    detail: "Converting the HD stream to H.264 MP4 for wider Android player support. The source resolution is preserved.",
-    percent: null,
-    stageKey: "process"
-  });
-
-  await ffmpeg.deleteFile(inputName).catch(() => {});
-  await ffmpeg.deleteFile(outputName).catch(() => {});
-  await ffmpeg.writeFile(inputName, new Uint8Array(await inputBlob.arrayBuffer()));
-
-  try {
-    await ffmpeg.exec([
-      "-i", inputName,
-      "-map", "0:v:0",
-      "-map", "0:a?",
-      "-c:v", "libx264",
-      "-preset", "ultrafast",
-      "-crf", "19",
-      "-pix_fmt", "yuv420p",
-      "-c:a", "aac",
-      "-b:a", "160k",
-      "-movflags", "+faststart",
-      outputName
-    ]);
-
-    const output = await ffmpeg.readFile(outputName);
-    if (!output || !output.length) {
-      throw new Error("The compatibility encoder produced an empty file.");
-    }
-    logTerminal("HD compatibility conversion completed · " + formatBytes(output.length), "success");
-    return new Blob([output], { type: "video/mp4" });
-  } finally {
-    await ffmpeg.deleteFile(inputName).catch(() => {});
-    await ffmpeg.deleteFile(outputName).catch(() => {});
-  }
-}
-
 function selectedVideoUrl() {
   const media = state.media?.media;
   if (!media) return null;
@@ -1297,9 +1296,6 @@ async function downloadCurrent() {
         let standardOutput = standardBlob;
         if (needsVideoProcessing) {
           standardOutput = await encodeVideo(standardBlob, filename);
-        } else if (!(await hasPlayableVideoTrack(standardBlob))) {
-          // A compatible remux/encode can make a real video stream playable on this device.
-          standardOutput = await encodeVideoCompatibility(standardBlob);
         }
 
         if (!(await hasPlayableVideoTrack(standardOutput))) {
@@ -1320,8 +1316,6 @@ async function downloadCurrent() {
       try {
         if (needsVideoProcessing) {
           outputBlob = await encodeVideo(sourceBlob, filename);
-        } else if (usedHdSource) {
-          outputBlob = await encodeVideoCompatibility(sourceBlob);
         }
 
         if (!(await hasPlayableVideoTrack(outputBlob))) {
