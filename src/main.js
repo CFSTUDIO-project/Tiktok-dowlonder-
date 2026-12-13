@@ -446,7 +446,12 @@ function setPreviewSource() {
 
     video.onerror = () => failPreview("The selected video source could not be played. Try Standard quality or another link.");
 
-    video.src = mediaProxyUrl(chosen, "preview.mp4", true);
+    // Native cross-origin media playback does not require CORS unless
+    // crossOrigin is explicitly enabled. Loading the CDN URL directly lets
+    // the browser handle byte-range requests and avoids proxy MIME/range issues.
+    video.removeAttribute("crossorigin");
+    video.referrerPolicy = "no-referrer";
+    video.src = chosen;
     video.load();
     state.previewTimer = setTimeout(() => {
       failPreview("Preview timed out while waiting for the video source. Check your connection and try again.");
