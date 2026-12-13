@@ -1023,7 +1023,7 @@ async function downloadCurrent() {
           mediaProxyUrl(standardUrl, filename, false),
           reportTransfer
         );
-        if (/^audio\\//i.test(standardBlob.type || "")) {
+        if (/^audio\//i.test(standardBlob.type || "")) {
           throw new Error("TikTok's Standard source also returned audio instead of video. No MP4 was saved.");
         }
 
