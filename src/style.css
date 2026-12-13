@@ -610,8 +610,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 15px 0 4
   border-radius: 50%;
   background: #777984;
 }
-.terminal-status[data-state="running"] ~ .terminal-count,
-.terminal-shell.is-open .terminal-stream-dot { background: #ed5268; box-shadow: 0 0 0 3px rgba(237,82,104,.1); }
+.terminal-shell[data-state="running"] .terminal-stream-dot { background: #f2c56c; box-shadow: 0 0 0 3px rgba(242,197,108,.1); }
+.terminal-shell[data-state="success"] .terminal-stream-dot { background: #8bd7a5; box-shadow: 0 0 0 3px rgba(139,215,165,.1); }
+.terminal-shell[data-state="warning"] .terminal-stream-dot { background: #f2c56c; box-shadow: 0 0 0 3px rgba(242,197,108,.1); }
+.terminal-shell[data-state="error"] .terminal-stream-dot { background: #ff7888; box-shadow: 0 0 0 3px rgba(255,120,136,.1); }
 .terminal-actions { display: flex; align-items: center; gap: 6px; }
 .terminal-actions button {
   min-height: 28px;
