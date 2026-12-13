@@ -7,9 +7,9 @@ const STATUS = {
     subject: "Your report has been accepted",
     color: "#238b62",
     variants: [
-      "We have reviewed the details you shared and accepted your report. It has been added to our support review queue so the issue can be assessed carefully.\\n\\nAcceptance means the report is ready for follow-up; it does not mean a fix has already been released. We will use the reference number below when checking this submission.",
-      "Your submission has passed our initial review. Thank you for explaining what happened; the report is now accepted for follow-up by the TIKDOWN team.\\n\\nWe will assess the behaviour you described and consider whether it can be reproduced. Your report reference is included below so the update can be matched to the right submission.",
-      "We have recorded your feedback and accepted this report for further attention. The information you provided will help us understand where the experience can improve.\\n\\nOur next step is to review the issue in context. We appreciate the time you took to send a clear report."
+      "We have reviewed the details you shared and accepted your report. It has been added to our support review queue so the issue can be assessed carefully.\n\nAcceptance means the report is ready for follow-up; it does not mean a fix has already been released. We will use the reference number below when checking this submission.",
+      "Your submission has passed our initial review. Thank you for explaining what happened; the report is now accepted for follow-up by the TIKDOWN team.\n\nWe will assess the behaviour you described and consider whether it can be reproduced. Your report reference is included below so the update can be matched to the right submission.",
+      "We have recorded your feedback and accepted this report for further attention. The information you provided will help us understand where the experience can improve.\n\nOur next step is to review the issue in context. We appreciate the time you took to send a clear report."
     ]
   },
   declined: {
@@ -17,9 +17,9 @@ const STATUS = {
     subject: "An update about your report",
     color: "#b94155",
     variants: [
-      "After reviewing the information submitted, we are unable to proceed with this report at this time. The issue may need more detail or a reproducible example before it can be verified.\\n\\nYou can submit a new report with the steps you followed, what you expected to happen, and what happened instead. A screenshot can also help when it does not contain private information.",
-      "We have reviewed your submission carefully. Unfortunately, it does not currently contain enough information for our team to take it forward. This does not make your feedback unimportant.\\n\\nShould you send another report, please include the affected feature and the exact sequence that leads to the problem. This will make it easier for the team to check.",
-      "Thank you for sharing the issue with us. We cannot accept this report for action in its current form, as we are not yet able to verify the problem from the details provided.\\n\\nYou are welcome to send a clearer report if you can reproduce the issue. Please avoid including passwords, verification codes, or other private account details."
+      "After reviewing the information submitted, we are unable to proceed with this report at this time. The issue may need more detail or a reproducible example before it can be verified.\n\nYou can submit a new report with the steps you followed, what you expected to happen, and what happened instead. A screenshot can also help when it does not contain private information.",
+      "We have reviewed your submission carefully. Unfortunately, it does not currently contain enough information for our team to take it forward. This does not make your feedback unimportant.\n\nShould you send another report, please include the affected feature and the exact sequence that leads to the problem. This will make it easier for the team to check.",
+      "Thank you for sharing the issue with us. We cannot accept this report for action in its current form, as we are not yet able to verify the problem from the details provided.\n\nYou are welcome to send a clearer report if you can reproduce the issue. Please avoid including passwords, verification codes, or other private account details."
     ]
   },
   in_progress: {
@@ -27,9 +27,9 @@ const STATUS = {
     subject: "Your report is being reviewed",
     color: "#b7812d",
     variants: [
-      "Your report is now in progress. Our team is looking into the details and checking what may be causing the issue. We will share another update when there is meaningful progress.\\n\\nThe investigation may involve checking the affected workflow and comparing it with the behaviour described in your report. Thank you for your patience while we review it.",
-      "We have started reviewing your submission. The report is currently being investigated, and the information you provided is being used to guide the next checks.\\n\\nThere is no confirmed resolution yet, but the issue is now in the active review queue. We will contact you again when we have a useful update.",
-      "Your report has moved into the active review stage. We are checking the behaviour you described and will provide a follow-up when we have a useful update.\\n\\nYour reference number below can help identify this report if you need to reply to this message."
+      "Your report is now in progress. Our team is looking into the details and checking what may be causing the issue. We will share another update when there is meaningful progress.\n\nThe investigation may involve checking the affected workflow and comparing it with the behaviour described in your report. Thank you for your patience while we review it.",
+      "We have started reviewing your submission. The report is currently being investigated, and the information you provided is being used to guide the next checks.\n\nThere is no confirmed resolution yet, but the issue is now in the active review queue. We will contact you again when we have a useful update.",
+      "Your report has moved into the active review stage. We are checking the behaviour you described and will provide a follow-up when we have a useful update.\n\nYour reference number below can help identify this report if you need to reply to this message."
     ]
   }
 };
@@ -98,7 +98,7 @@ function makeReply(payload, statusInfo, variantIndex) {
   const reference = htmlEscape(payload.reportId.slice(0, 8).toUpperCase());
   const detail = statusInfo.variants[variantIndex % statusInfo.variants.length];
   const color = statusInfo.color;
-  const detailHtml = String(detail).split(/\\n{2,}/).map((paragraph) =>
+  const detailHtml = String(detail).split(/\n{2,}/).map((paragraph) =>
     '<p style="margin:0 0 13px;color:#e0e1e8;font-size:14px;line-height:1.8">' + htmlEscape(paragraph) + '</p>'
   ).join("");
   const html = [
