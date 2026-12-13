@@ -1,12 +1,14 @@
 const host = document.createElement("div");
 host.id = "tikdown-smart-lyrics";
-document.body.append(host);
+host.style.display = "contents";
+const navHost = document.querySelector(".topbar-right") || document.body;
+navHost.append(host);
 const shadow = host.attachShadow({ mode: "open" });
 
 const css = [
 ":host{all:initial;color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}",
 "*,*::before,*::after{box-sizing:border-box}",
-".launcher{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border:1px solid rgba(255,255,255,.13);border-radius:9px;background:linear-gradient(135deg,rgba(237,51,78,.18),rgba(255,255,255,.035));color:#f4e9eb;font:700 10px/1 inherit;letter-spacing:.035em;cursor:pointer;transition:transform .2s,border-color .2s,background .2s;touch-action:manipulation}",
+".launcher{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border:1px solid rgba(255,255,255,.13);border-radius:9px;background:linear-gradient(135deg,rgba(237,51,78,.18),rgba(255,255,255,.035));color:#f4e9eb;font:700 10px/1 Arial,sans-serif;letter-spacing:.035em;cursor:pointer;transition:transform .2s,border-color .2s,background .2s;touch-action:manipulation}",
 ".launcher:hover{transform:translateY(-1px);border-color:rgba(255,116,139,.55);background:rgba(237,51,78,.17)}.launcher svg{width:15px;height:15px;fill:none;stroke:#ff8b9d;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}",
 ".veil{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:clamp(0px,2vw,22px);background:rgba(5,6,9,.84);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);opacity:0;transition:opacity .24s ease}.veil[hidden]{display:none}.veil.open{opacity:1}",
 ".studio{width:min(1420px,100%);height:min(920px,100%);min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(255,255,255,.12);border-radius:18px;background:#111216;box-shadow:0 35px 110px rgba(0,0,0,.55);transform:translateY(12px) scale(.99);transition:transform .28s cubic-bezier(.2,.8,.2,1)}.open .studio{transform:translateY(0) scale(1)}",
