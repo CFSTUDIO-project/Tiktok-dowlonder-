@@ -1,5 +1,3 @@
-import "./smart-lyrics.css";
-
 const host = document.createElement("div");
 host.id = "tikdown-smart-lyrics";
 document.body.append(host);
