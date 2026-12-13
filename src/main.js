@@ -1302,10 +1302,8 @@ async function downloadCurrent() {
           throw new Error("Neither HD nor Standard returned a playable video stream. No MP4 was saved.");
         }
 
-        logTerminal("Standard fallback passed video validation", "success");
-        state.media.media.hd = null;
+        logTerminal("Standard fallback passed video validation; HD remains available to retry", "success");
         state.quality = "standard";
-        $("#hdQuality").disabled = true;
         $("#hdQuality").classList.remove("selected");
         $("#standardQuality").classList.add("selected");
         setPreviewSource();
