@@ -155,3 +155,4 @@ export default async function handler(req, res) {
     clearTimeout(idleTimer);
     res.off("close", abortIfClientDisconnects);
   }
+}
