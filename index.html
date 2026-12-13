@@ -29,10 +29,10 @@
       <div class="topbar-right">
         <span class="api-indicator"><span class="status-dot"></span><span id="apiStatus">API waiting</span></span>
         <a class="top-link" href="https://github.com/CFSTUDIO-project/Tiktok-dowlonder-" target="_blank" rel="noreferrer">Open source <span aria-hidden="true">↗</span></a>
-        <button class="report-open-button" id="openReport" type="button" aria-label="Open Downloader report">
+        <a class="report-open-button" id="openReport" href="#downloader-report" aria-label="Open Downloader report">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.75A1.75 1.75 0 0 1 6.75 3h10.5A1.75 1.75 0 0 1 19 4.75v14.5A1.75 1.75 0 0 1 17.25 21H6.75A1.75 1.75 0 0 1 5 19.25z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/><path d="m16.5 3 .5 2"/></svg>
           <span>Report bug</span>
-        </button>
+        </a>
       </div>
     </header>
 
@@ -293,13 +293,13 @@
       </section>
 
 
-      <section class="report-view" id="reportView" aria-labelledby="reportTitle" hidden>
+      <section class="report-view" id="downloader-report" aria-labelledby="reportTitle" tabindex="-1">
         <div class="report-topline">
           <div class="report-breadcrumb"><span class="report-breadcrumb-mark"></span> TIKDOWN <span>/</span> SUPPORT CHANNEL</div>
-          <button class="report-back-button" id="reportBack" type="button">
+          <a class="report-back-button" id="reportBack" href="/" aria-label="Back to TikTok downloader">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"/></svg>
             <span>Back to downloader</span>
-          </button>
+          </a>
         </div>
 
         <div class="report-layout">
@@ -435,5 +435,6 @@
     </main>
 
     <script type="module" src="/src/main.js"></script>
+    <script defer src="/report-form.js"></script>
   </body>
 </html>

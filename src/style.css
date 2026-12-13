@@ -882,3 +882,56 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 15px 0 4
 @media (prefers-reduced-motion: reduce) {
   .report-view, .report-open-button, .report-back-button, .report-submit-button, .report-field input, .report-field textarea, .report-field select { animation: none !important; transition: none !important; }
 }
+
+
+/* Navigation safety: the report entry is a real link, not a JS-only button. */
+.topbar { position: relative; z-index: 30; }
+.topbar-right { position: relative; z-index: 31; }
+.report-open-button {
+  position: relative;
+  z-index: 32;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.report-open-button:active { transform: translateY(0); }
+
+/* The URL fragment opens the report even if the downloader module has an error. */
+.report-view { display: none; }
+.report-view:target {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  margin: 0;
+  padding: max(18px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+  animation: report-enter .32s cubic-bezier(.2,.75,.25,1) both;
+}
+.report-view:target .report-topline,
+.report-view:target .report-layout,
+.report-view:target .report-bottomline {
+  width: 100%;
+  max-width: 1200px;
+  margin-right: auto;
+  margin-left: auto;
+}
+.report-view:target .report-topline { margin-bottom: 22px; }
+.report-view:target .report-back-button { position: relative; z-index: 2; touch-action: manipulation; }
+.report-open-button:focus-visible,
+.report-back-button:focus-visible {
+  outline: 2px solid rgba(255,120,145,.86);
+  outline-offset: 4px;
+}
+@media (max-width: 520px) {
+  .report-view:target { padding-right: 12px; padding-left: 12px; }
+  .report-view:target .report-topline { margin-bottom: 14px; }
+}
