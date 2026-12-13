@@ -16,6 +16,7 @@ const state = {
   photoSelection: new Set(),
   previewToken: 0,
   previewTimer: null,
+  previewSwitchTimer: null,
   terminal: {
     visible: false,
     userHidden: false,
@@ -386,9 +387,14 @@ function setPreviewSource() {
     ? (media.hd || media.standard)
     : (media.standard || media.hd);
   const video = $("#videoPreview");
+  const empty = $("#videoEmpty");
   const token = ++state.previewToken;
 
   clearTimeout(state.previewTimer);
+  clearTimeout(state.previewSwitchTimer);
+
+  // Stop the old decoder/request immediately. Only the most recent quality
+  // selection is allowed to attach a new source.
   video.pause();
   video.onloadedmetadata = null;
   video.onloadeddata = null;
@@ -397,70 +403,85 @@ function setPreviewSource() {
   video.load();
   video.poster = state.media.cover || "";
 
+  const isCurrentRequest = () => {
+    if (token !== state.previewToken || !chosen) return false;
+    const expected = new URL(chosen, document.baseURI).href;
+    return video.currentSrc === expected || video.src === expected;
+  };
+
   const failPreview = (message) => {
-    if (token !== state.previewToken) return;
+    if (!isCurrentRequest()) return;
     clearTimeout(state.previewTimer);
     video.pause();
     video.removeAttribute("src");
     video.load();
     logTerminal("Preview source could not be loaded.", "warning");
 
-    // A temporary HD preview failure must not erase the actual HD download URL.
-    // Fall back visually, but keep HD available so the user can retry it.
     if (requestedQuality === "hd" && media.standard && chosen !== media.standard) {
       state.quality = "standard";
       $("#standardQuality").classList.add("selected");
       $("#hdQuality").classList.remove("selected");
       state.completed.video = false;
       updateDownloadLabel();
-      showNotice("HD preview could not load. Switched to Standard; HD is still available to retry.", "info");
+      showNotice("HD preview could not load. Switched to Standard; HD remains available to retry.", "info");
       setPreviewSource();
       return;
     }
 
-    $("#videoEmpty").textContent = message || "This video preview could not be loaded. Try another link or switch quality.";
-    $("#videoEmpty").hidden = false;
+    empty.textContent = message || "This video preview could not be loaded. Try another link or switch quality.";
+    empty.hidden = false;
     showNotice("The video preview could not be loaded. Check your connection or try another quality.", "error");
   };
 
   if (chosen) {
-    $("#videoEmpty").textContent = "Loading preview…";
-    $("#videoEmpty").hidden = false;
+    empty.textContent = "Loading preview…";
+    empty.hidden = false;
 
-    video.onloadedmetadata = () => {
+    // Debounce rapid taps: a burst of Standard/HD changes creates only one
+    // actual media request, for the final selected quality.
+    state.previewSwitchTimer = setTimeout(() => {
       if (token !== state.previewToken) return;
-      if (!(video.videoWidth > 0 && video.videoHeight > 0)) {
-        failPreview("The selected source did not return a valid video stream.");
-        return;
-      }
-      clearTimeout(state.previewTimer);
-      $("#videoEmpty").hidden = true;
-      logTerminal("Preview metadata loaded · " + video.videoWidth + "×" + video.videoHeight, "success");
-    };
 
-    video.onloadeddata = () => {
-      if (token !== state.previewToken) return;
-      clearTimeout(state.previewTimer);
-      $("#videoEmpty").hidden = true;
-    };
+      const expectedSource = new URL(chosen, document.baseURI).href;
+      video.onloadedmetadata = () => {
+        if (!isCurrentRequest()) return;
+        if (!(video.videoWidth > 0 && video.videoHeight > 0)) {
+          failPreview("The selected source did not return valid video dimensions.");
+          return;
+        }
+        clearTimeout(state.previewTimer);
+        empty.hidden = true;
+        logTerminal("Preview metadata loaded · " + video.videoWidth + "×" + video.videoHeight, "success");
+      };
 
-    video.onerror = () => failPreview("The selected video source could not be played. Try Standard quality or another link.");
+      video.onloadeddata = () => {
+        if (!isCurrentRequest()) return;
+        clearTimeout(state.previewTimer);
+        empty.hidden = true;
+      };
 
-    // Native cross-origin media playback does not require CORS unless
-    // crossOrigin is explicitly enabled. Loading the CDN URL directly lets
-    // the browser handle byte-range requests and avoids proxy MIME/range issues.
-    video.removeAttribute("crossorigin");
-    video.referrerPolicy = "no-referrer";
-    video.src = chosen;
-    video.load();
-    state.previewTimer = setTimeout(() => {
-      failPreview("Preview timed out while waiting for the video source. Check your connection and try again.");
-    }, 30_000);
+      video.onerror = () => {
+        if (!isCurrentRequest()) return;
+        failPreview("The selected video source could not be played. Try another quality or link.");
+      };
+
+      video.removeAttribute("crossorigin");
+      video.referrerPolicy = "no-referrer";
+      video.src = expectedSource;
+      video.load();
+      logTerminal("Preview source requested · " + requestedQuality.toUpperCase(), "info");
+
+      state.previewTimer = setTimeout(() => {
+        if (isCurrentRequest() && video.readyState < 1) {
+          failPreview("Preview timed out while waiting for the video source.");
+        }
+      }, 30_000);
+    }, 180);
   } else {
-    $("#videoEmpty").textContent = state.media.images?.length
+    empty.textContent = state.media.images?.length
       ? "Photo carousel detected — choose slides below."
       : "Video preview unavailable";
-    $("#videoEmpty").hidden = false;
+    empty.hidden = false;
   }
 
   const music = media.music;
