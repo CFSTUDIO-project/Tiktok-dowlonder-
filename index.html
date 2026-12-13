@@ -352,7 +352,7 @@
             <div class="report-form-heading">
               <div class="report-form-kicker"><span></span> REPORT / 01</div>
               <h1 id="reportTitle">Downloader <em>report</em></h1>
-              <p>Share the details below. Fields marked optional can be left blank.</p>
+              <p>Share the details below. Enter a valid email address so we can send your report status and follow-up updates.</p>
             </div>
 
             <form id="reportForm" novalidate>
@@ -362,8 +362,8 @@
                   <input id="reportName" name="name" type="text" maxlength="60" autocomplete="nickname" placeholder="How should we address you?" required />
                 </div>
                 <div class="report-field">
-                  <label for="reportEmail">EMAIL <span>OPTIONAL</span></label>
-                  <input id="reportEmail" name="email" type="email" maxlength="120" autocomplete="email" placeholder="you@example.com" />
+                  <label for="reportEmail">EMAIL <span>REQUIRED</span></label>
+                  <input id="reportEmail" name="email" type="email" maxlength="120" autocomplete="email" placeholder="you@example.com" required />
                 </div>
               </div>
 
@@ -411,7 +411,7 @@
 
               <div class="report-privacy-note">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
-                <span>Your report and optional contact email are sent privately to the TIKDOWN support inbox. Never include passwords or private account details.</span>
+                <span>Your report and required contact email are sent privately to the TIKDOWN support inbox. Never include passwords or private account details.</span>
               </div>
 
               <button class="report-submit-button" id="submitReport" type="submit">
