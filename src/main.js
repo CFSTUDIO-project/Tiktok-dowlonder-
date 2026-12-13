@@ -1,5 +1,6 @@
 import { FFmpeg } from "@ffmpeg/ffmpeg";
 import "./style.css";
+import "./report.js";
 
 const $ = (selector) => document.querySelector(selector);
 const state = {
