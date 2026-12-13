@@ -460,10 +460,11 @@ function setPreviewSource() {
 
   const music = media.music;
   const audio = $("#audioPreview");
-  if (music) {
-    audio.src = mediaProxyUrl(music, "preview.mp3", true);
+  const audioSource = music ? mediaProxyUrl(music, "preview.mp3", true) : "";
+  if (audioSource && audio.getAttribute("src") !== audioSource) {
+    audio.src = audioSource;
     audio.load();
-  } else {
+  } else if (!audioSource && audio.hasAttribute("src")) {
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
@@ -736,6 +737,27 @@ async function fetchBlobWithProgress(url, onProgress) {
   }
 }
 
+
+async function inspectMediaHeaders(remoteUrl, filename) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const response = await fetch(mediaProxyUrl(remoteUrl, filename, false), {
+      method: "HEAD",
+      cache: "no-store",
+      signal: controller.signal
+    });
+    return {
+      ok: response.ok,
+      status: response.status,
+      contentType: (response.headers.get("content-type") || "").toLowerCase()
+    };
+  } catch {
+    return { ok: false, status: 0, contentType: "" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function hasPlayableVideoTrack(blob, timeoutMs = 15000) {
   if (!(blob instanceof Blob) || !blob.size) return false;
@@ -1226,12 +1248,67 @@ async function downloadCurrent() {
 
   const ext = isMusic ? "mp3" : "mp4";
   const filename = randomFilename(ext);
+  const needsVideoProcessing = !isMusic && ($("#compressVideo").checked || $("#muteVideo").checked);
+  const needsAudioProcessing = isMusic && $("#compressAudio").checked;
   beginTerminalOperation(isMusic ? "MUSIC DOWNLOAD" : "VIDEO DOWNLOAD");
   logTerminal("Selected source · " + (isMusic ? "audio" : state.quality.toUpperCase() + " video"), "info");
   setBusy(downloadButton, true, "Preparing download…");
   showNotice("Preparing " + filename + ".", "info");
 
   try {
+    // For an untouched download, let the browser stream the response directly
+    // to its Downloads manager instead of buffering a complete HD file in JS.
+    if (!needsVideoProcessing && !needsAudioProcessing) {
+      let directUrl = remoteUrl;
+      const head = await inspectMediaHeaders(directUrl, filename);
+
+      if (head.ok) {
+        if (!isMusic && /^audio\//i.test(head.contentType)) {
+          const standardUrl = state.media.media.standard;
+          if (state.quality === "hd" && standardUrl && standardUrl !== remoteUrl) {
+            const standardHead = await inspectMediaHeaders(standardUrl, filename);
+            if (standardHead.ok && !/^audio\//i.test(standardHead.contentType)) {
+              directUrl = standardUrl;
+              state.quality = "standard";
+              $("#standardQuality").classList.add("selected");
+              $("#hdQuality").classList.remove("selected");
+              setPreviewSource();
+              updateDownloadLabel();
+              logTerminal("HD endpoint reported audio · using Standard video", "warning");
+            } else {
+              throw new Error("The provider returned audio instead of video for both video sources.");
+            }
+          } else {
+            throw new Error("The selected source returned audio instead of video. Choose another quality.");
+          }
+        }
+
+        const link = document.createElement("a");
+        link.href = mediaProxyUrl(directUrl, filename, false);
+        link.download = filename;
+        link.rel = "noopener";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        setProgress({
+          title: "Download handed to browser",
+          stage: "Browser download manager",
+          detail: "The browser is streaming the file directly. Check your Downloads notification for transfer progress.",
+          percent: 100,
+          stageKey: "export"
+        });
+        logTerminal("Native streaming download handed to the browser · " + filename, "success");
+        state.completed[state.tab] = true;
+        updateDownloadLabel();
+        showNotice("Download started: " + filename + ". Check your browser Downloads.", "success");
+        finishTerminalOperation("Browser download manager accepted the file");
+        return;
+      }
+
+      logTerminal("Media HEAD check unavailable · using buffered validation instead", "warning");
+    }
+
     let sourceUrl = mediaProxyUrl(remoteUrl, filename, false);
     setProgress({
       title: "Downloading source media",
@@ -1273,9 +1350,6 @@ async function downloadCurrent() {
     }
 
     let outputBlob = sourceBlob;
-    const needsVideoProcessing = !isMusic && ($("#compressVideo").checked || $("#muteVideo").checked);
-    const needsAudioProcessing = isMusic && $("#compressAudio").checked;
-
     if (!isMusic) {
       const standardUrl = state.media.media.standard;
       const useStandardFallback = async () => {
