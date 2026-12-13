@@ -185,7 +185,8 @@ export default async function handler(req, res) {
     return page(res, 405, "Method not allowed", "Use a valid private decision link.");
   }
 
-  if (!requestOriginAllowed(req)) return page(res, 403, "Request blocked", "This action must be confirmed from the TIKDOWN page.");
+  // The encrypted, expiring action token is the authorization capability. Do not
+  // enforce Origin host equality here: email clients and Vercel aliases can differ.
   const body = await readRequestBody(req);
   const token = String(body?.token || "");
   let payload;
