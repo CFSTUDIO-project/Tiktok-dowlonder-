@@ -100,7 +100,7 @@ async function checkRateLimit(req) {
       const result = await response.json();
       const count = Number(result?.[0]?.result);
       if (!Number.isFinite(count)) throw new Error("Rate-limit response invalid.");
-      return count <= 3;
+      return count <= 4;
     } catch {
       // Use a per-instance fallback if the Redis service is temporarily unavailable.
     }
@@ -113,7 +113,7 @@ async function checkRateLimit(req) {
     return true;
   }
   current.count += 1;
-  return current.count <= 3;
+  return current.count <= 4;
 }
 
 export default async function handler(req, res) {
