@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createCipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 
 const MAX_BODY_BYTES = 2_250_000;
 const MAX_IMAGE_BYTES = Math.floor(1.5 * 1024 * 1024);
@@ -31,8 +31,16 @@ function cleanText(value, maxLength) {
 }
 
 function validEmail(value) {
-  if (!value) return true;
+  if (!value) return false;
   return value.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function createActionToken(payload, secret) {
+  const key = createHash("sha256").update(secret).digest();
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([cipher.update(JSON.stringify(payload), "utf8"), cipher.final()]);
+  return [iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), encrypted.toString("base64url")].join(".");
 }
 
 function validateImage(image) {
@@ -169,7 +177,7 @@ export default async function handler(req, res) {
   const userAgent = cleanText(body.userAgent, 240);
 
   if (name.length < 2) return json(res, 400, { ok: false, error: "Please enter your name or username." });
-  if (!validEmail(email)) return json(res, 400, { ok: false, error: "Please enter a valid email address or leave the field blank." });
+  if (!validEmail(email)) return json(res, 400, { ok: false, error: "Please enter a valid contact email address. It is required for report updates." });
   if (!ALLOWED_CATEGORIES.has(category)) return json(res, 400, { ok: false, error: "Please choose a valid issue category." });
   if (details.length < 12) return json(res, 400, { ok: false, error: "Please describe the issue in at least 12 characters." });
 
@@ -179,9 +187,9 @@ export default async function handler(req, res) {
 
   const apiKey = process.env.RESEND_API_KEY;
   const recipient = process.env.REPORT_TO_EMAIL;
-  // The Resend sandbox sender is restricted to the Resend account owner inbox.
   const sender = process.env.REPORT_FROM_EMAIL;
-  if (!apiKey || !recipient || !sender) {
+  const actionSecret = process.env.REPORT_ACTION_SECRET;
+  if (!apiKey || !recipient || !sender || !actionSecret) {
     return json(res, 503, {
       ok: false,
       code: "REPORT_EMAIL_NOT_CONFIGURED",
@@ -193,8 +201,24 @@ export default async function handler(req, res) {
   if (!allowed) return json(res, 429, { ok: false, error: "Too many reports. Please try again in 15 minutes." });
 
   const submittedAt = new Date().toISOString();
+  const reportId = randomUUID();
+  const actionExpiry = Date.now() + 23 * 60 * 60 * 1000;
+  const actionBase = "https://" + String(process.env.VERCEL_PROJECT_PRODUCTION_URL || "tiktok-dowlonde.vercel.app")
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "");
+  const actionUrl = (status) => {
+    const token = createActionToken({ reportId, email, name, category, status, exp: actionExpiry }, actionSecret);
+    return actionBase + "/api/report-action?token=" + encodeURIComponent(token);
+  };
+  const actionButtons = [
+    ["accepted", "Accept", "#238b62", "#ffffff"],
+    ["declined", "Decline", "#b94155", "#ffffff"],
+    ["in_progress", "In the process", "#b7812d", "#17130c"]
+  ].map(([status, label, background, color]) =>
+    "<a href=\"" + escapeHtml(actionUrl(status)) + "\" style=\"display:inline-block;margin:5px 5px 5px 0;padding:12px 17px;background:" + background + ";color:" + color + ";text-decoration:none;border-radius:9px;font-size:13px;font-weight:700\">" + label + "</a>"
+  ).join("");
   const safeName = escapeHtml(name);
-  const safeEmail = escapeHtml(email || "Not provided");
+  const safeEmail = escapeHtml(email);
   const safeCategory = escapeHtml(category);
   const safeDetails = escapeHtml(details).replace(/\n/g, "<br>");
   const safePage = escapeHtml(page || "/");
@@ -214,7 +238,9 @@ export default async function handler(req, res) {
     "<p><b>Category</b><br>" + safeCategory + "</p>",
     "<p><b>Reason</b><br>" + safeDetails + "</p>",
     imageLine,
+    "<p><b>Report reference</b><br>" + escapeHtml(reportId.slice(0, 8).toUpperCase()) + "</p>",
     "<p><b>Submitted</b><br>" + escapeHtml(submittedAt) + "</p>",
+    "<div style='margin-top:18px;padding:16px;background:#21191e;border:1px solid #56313b;border-radius:10px'><p style='margin:0 0 5px;color:#ff8798;font-size:11px;font-weight:700;letter-spacing:1.5px'>ADMIN DECISION</p><p style='margin:0 0 12px;color:#d9cbd0;font-size:12px;line-height:1.6'>Choose one status. The secure link opens a confirmation screen before any reply is sent. These actions expire in 23 hours; only the first decision can be sent.</p>" + actionButtons + "</div>",
     "<p><b>Page</b><br>" + safePage + "</p>",
     "<p><b>Browser</b><br>" + safeAgent + "</p>",
     "</div><p style='margin:17px 0 0;color:#71727d;font-size:11px'>Sent by the TIKDOWN Downloader report form.</p></div>"
@@ -231,6 +257,11 @@ export default async function handler(req, res) {
     details,
     "",
     "Screenshot: " + (attachment ? attachment.filename : "Not attached"),
+    "Report reference: " + reportId.slice(0, 8).toUpperCase(),
+    "Admin decisions (expire in 23 hours):",
+    "Accept: " + actionUrl("accepted"),
+    "Decline: " + actionUrl("declined"),
+    "In the process: " + actionUrl("in_progress"),
     "Submitted: " + submittedAt,
     "Page: " + (page || "/"),
     "Browser: " + (userAgent || "Not supplied")
