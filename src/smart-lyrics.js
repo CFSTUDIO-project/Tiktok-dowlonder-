@@ -45,7 +45,8 @@ shadow.innerHTML = "<style>" + css + "</style>" + html;
 const $ = (s) => shadow.querySelector(s);
 const state = {
   file: null, media: null, objectUrl: null, duration: 0, lines: [], selected: 0,
-  raf: 0, aiPipeline: null, exporting: false, toastTimer: 0, lastFocus: null
+  raf: 0, aiPipeline: null, exporting: false, toastTimer: 0, lastFocus: null,
+  audioContext: null, mediaSource: null, sourceForMedia: null
 };
 
 const launch = $("#launch");
@@ -83,7 +84,8 @@ function currentMime(file) {
 function enableActions() {
   const hasMedia = Boolean(state.media && state.duration > 0);
   const hasLines = state.lines.length > 0;
-  $("#play").disabled = !hasMedia;
+  $("#play").disabled = !hasMedia || state.exporting;
+  $("#seek").disabled = state.exporting || !hasMedia;
   $("#auto").disabled = !hasMedia || !hasLines;
   $("#ai").disabled = !state.file;
   $("#sync").disabled = !hasMedia || !hasLines;
@@ -440,6 +442,24 @@ function chooseRecorderType() {
   ];
   return types.find(type => MediaRecorder.isTypeSupported(type)) || "";
 }
+async function attachAudioOutput() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) throw new Error("Web Audio is not supported.");
+  if (!state.audioContext || state.sourceForMedia !== state.media) {
+    if (state.audioContext) {
+      try { state.mediaSource && state.mediaSource.disconnect(); } catch {}
+      await state.audioContext.close().catch(() => {});
+    }
+    state.audioContext = new AudioCtx();
+    state.mediaSource = state.audioContext.createMediaElementSource(state.media);
+    state.mediaSource.connect(state.audioContext.destination);
+    state.sourceForMedia = state.media;
+  }
+  await state.audioContext.resume();
+  const destination = state.audioContext.createMediaStreamDestination();
+  state.mediaSource.connect(destination);
+  return destination;
+}
 async function exportVideo() {
   if (!state.media || !state.lines.length || state.exporting) return;
   if (!window.MediaRecorder || !canvas.captureStream) {
@@ -455,21 +475,17 @@ async function exportVideo() {
   button.textContent = "Preparing renderer…";
   status("RENDERING VIDEO", "working");
   let audioContext = null;
-  let mediaSource = null;
+  let destination = null;
   let recorder = null;
   let stream = null;
   let animation = 0;
   let chunks = [];
   let finished = false;
   try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) throw new Error("Web Audio is not supported.");
-    audioContext = new AudioCtx();
-    await audioContext.resume();
-    mediaSource = audioContext.createMediaElementSource(state.media);
-    const destination = audioContext.createMediaStreamDestination();
-    mediaSource.connect(destination);
-    mediaSource.connect(audioContext.destination);
+    destination = await attachAudioOutput();
+    audioContext = state.audioContext;
+    $("#aiProgress").hidden = false;
+    $("#aiFill").style.width = "0%";
     stream = canvas.captureStream(30);
     destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
     const mime = type;
@@ -537,7 +553,7 @@ async function exportVideo() {
     finished = true;
     cancelAnimationFrame(animation);
     if (stream) stream.getTracks().forEach(track => track.stop());
-    if (audioContext) await audioContext.close().catch(() => {});
+    if (destination && state.mediaSource) { try { state.mediaSource.disconnect(destination); } catch {} }
     state.exporting = false;
     $("#export").textContent = "Render & download video";
     $("#aiProgress").hidden = true;
