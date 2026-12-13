@@ -826,6 +826,50 @@ async function encodeMusic(inputBlob) {
   return new Blob([output], { type: "audio/mpeg" });
 }
 
+
+async function encodeVideoCompatibility(inputBlob) {
+  const ffmpeg = await loadFFmpeg();
+  const inputName = "hd-compat-source.mp4";
+  const outputName = "hd-compat-output.mp4";
+
+  setProgress({
+    title: "Making HD video compatible",
+    stage: "Converting video codec",
+    detail: "Converting the HD stream to H.264 MP4 for wider Android player support. The source resolution is preserved.",
+    percent: null,
+    stageKey: "process"
+  });
+
+  await ffmpeg.deleteFile(inputName).catch(() => {});
+  await ffmpeg.deleteFile(outputName).catch(() => {});
+  await ffmpeg.writeFile(inputName, new Uint8Array(await inputBlob.arrayBuffer()));
+
+  try {
+    await ffmpeg.exec([
+      "-i", inputName,
+      "-map", "0:v:0",
+      "-map", "0:a?",
+      "-c:v", "libx264",
+      "-preset", "ultrafast",
+      "-crf", "19",
+      "-pix_fmt", "yuv420p",
+      "-c:a", "aac",
+      "-b:a", "160k",
+      "-movflags", "+faststart",
+      outputName
+    ]);
+
+    const output = await ffmpeg.readFile(outputName);
+    if (!output || !output.length) {
+      throw new Error("The compatibility encoder produced an empty file.");
+    }
+    return new Blob([output], { type: "video/mp4" });
+  } finally {
+    await ffmpeg.deleteFile(inputName).catch(() => {});
+    await ffmpeg.deleteFile(outputName).catch(() => {});
+  }
+}
+
 function selectedVideoUrl() {
   const media = state.media?.media;
   if (!media) return null;
@@ -871,6 +915,7 @@ async function downloadCurrent() {
       });
     };
     let sourceBlob = await fetchBlobWithProgress(sourceUrl, reportTransfer);
+    let usedHdSource = !isMusic && state.quality === "hd" && Boolean(state.media.media.hd);
 
     // Some provider responses can mislabel the HD field or return an audio stream.
     // Never save an audio response with an .mp4 filename: retry the standard video URL.
@@ -879,6 +924,7 @@ async function downloadCurrent() {
       if (state.quality === "hd" && standardUrl && standardUrl !== remoteUrl) {
         showNotice("HD source returned audio. Retrying with the standard video source.", "info");
         sourceBlob = await fetchBlobWithProgress(mediaProxyUrl(standardUrl, filename, false), reportTransfer);
+        usedHdSource = false;
       }
       if (/^audio\//i.test(sourceBlob.type || "")) {
         throw new Error("Provider returned an audio stream instead of video. No MP4 was saved. Try Standard quality or another link.");
@@ -889,7 +935,15 @@ async function downloadCurrent() {
     const needsVideoProcessing = !isMusic && ($("#compressVideo").checked || $("#muteVideo").checked);
     const needsAudioProcessing = isMusic && $("#compressAudio").checked;
 
-    if (needsVideoProcessing) outputBlob = await encodeVideo(sourceBlob, filename);
+    if (needsVideoProcessing) {
+      outputBlob = await encodeVideo(sourceBlob, filename);
+    } else if (!isMusic && usedHdSource) {
+      try {
+        outputBlob = await encodeVideoCompatibility(sourceBlob);
+      } catch (error) {
+        throw new Error("HD video could not be converted to a compatible MP4. Try Standard quality. " + (error?.message || ""));
+      }
+    }
     if (needsAudioProcessing) outputBlob = await encodeMusic(sourceBlob);
 
     setProgress({
