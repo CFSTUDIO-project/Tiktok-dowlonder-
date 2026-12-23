@@ -50,7 +50,7 @@ async function load() {
         if (wasmURL) URL.revokeObjectURL(wasmURL);
       }
     }
-    throw new Error("Mesin pengolah video gagal dimuat. Cek koneksi lalu coba lagi. (" + (lastError?.message || "?") + ")");
+    throw new Error("Mesin pengolah video gagal dimuat. Cek koneksi lalu coba lagi. (" + (lastError?.message || lastError || "tidak diketahui") + ")");
   })();
   try {
     return await loading;
@@ -81,6 +81,14 @@ export function runFFmpeg(inputBlob, build, { ext, type, onProgress = () => {} }
       const data = await ffmpeg.readFile(output);
       if (!data.length) throw new Error("Hasil proses kosong.");
       return new Blob([data], { type });
+    } catch (error) {
+      // After a crash or running out of memory the engine cannot be trusted with the next job.
+      engine = null;
+      try { ffmpeg.terminate(); } catch { /* already gone */ }
+      if (error instanceof Error) throw error;
+      // The library reports a crash inside its worker as plain text, which would show as "undefined".
+      log(String(error), "error");
+      throw new Error("Proses video gagal, mungkin videonya terlalu besar untuk HP ini. Potong lebih pendek atau pakai kualitas Standar.");
     } finally {
       ffmpeg.off?.("progress", report);
       await ffmpeg.deleteFile(input).catch(() => {});
