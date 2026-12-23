@@ -2,7 +2,7 @@ name: Build check
 
 on:
   push:
-    branches: [main]
+    branches: [main, "claude/**"]
   pull_request:
     branches: [main]
 
@@ -15,12 +15,14 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Check JavaScript syntax
         run: |
-          node --check src/main.js
-          node --check api/resolve.js
-          node --check api/media.js
+          for file in api/*.js public/*.js src/*.js src/*/*.js; do
+            node --check "$file"
+          done
+      - name: Run tests
+        run: npm test
       - name: Install dependencies
         run: npm install
       - name: Build site

@@ -4,13 +4,19 @@
   "installCommand": "npm install",
   "functions": {
     "api/media.js": {
+      "maxDuration": 300
+    },
+    "api/transcribe.js": {
       "maxDuration": 60
     },
     "api/resolve.js": {
-      "maxDuration": 30
+      "maxDuration": 45
     },
     "api/report.js": {
       "maxDuration": 20
+    },
+    "api/lyrics.js": {
+      "maxDuration": 15
     }
   },
   "headers": [

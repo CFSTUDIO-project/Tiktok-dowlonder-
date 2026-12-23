@@ -42,11 +42,11 @@
   function readImageAsBase64(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onerror = () => reject(new Error("The screenshot could not be read. Please choose it again."));
+      reader.onerror = () => reject(new Error("Tangkapan layar tidak bisa dibaca. Pilih lagi."));
       reader.onload = () => {
         const result = String(reader.result || "");
         const comma = result.indexOf(",");
-        if (comma < 0) return reject(new Error("The screenshot data is invalid."));
+        if (comma < 0) return reject(new Error("Data tangkapan layar tidak valid."));
         resolve(result.slice(comma + 1));
       };
       reader.readAsDataURL(file);
@@ -60,12 +60,12 @@
     submitButton.classList.toggle("is-loading", busy);
     const title = submitButton.querySelector(".report-submit-copy strong");
     const subtitle = submitButton.querySelector(".report-submit-copy small");
-    if (title) title.textContent = busy ? "Sending report…" : "Send report";
-    if (subtitle) subtitle.textContent = busy ? "CONNECTING TO SUPPORT" : "DELIVER TO TIKDOWN SUPPORT";
+    if (title) title.textContent = busy ? "Mengirim laporan…" : "Kirim laporan";
+    if (subtitle) subtitle.textContent = busy ? "Menghubungi dukungan" : "Ke dukungan Tikdown";
   }
 
   detailsField?.addEventListener("input", () => {
-    if (charCount) charCount.textContent = detailsField.value.length.toLocaleString() + " / 1500";
+    if (charCount) charCount.textContent = detailsField.value.length.toLocaleString("id-ID") + " / 1500";
   });
 
   form.addEventListener("focusin", () => {
@@ -81,12 +81,12 @@
     const allowedTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
     if (!allowedTypes.has(file.type)) {
       clearSelectedImage();
-      showStatus("Please choose a PNG, JPG, or WebP image.");
+      showStatus("Pilih gambar PNG, JPG, atau WebP.");
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
       clearSelectedImage();
-      showStatus("This image is larger than 1.5 MB. Choose a smaller screenshot.");
+      showStatus("Gambar ini lebih besar dari 1,5 MB. Pilih yang lebih kecil.");
       return;
     }
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -127,7 +127,7 @@
           base64: await readImageAsBase64(selectedImage)
         };
       } catch (error) {
-        showStatus(error?.message || "Could not read the screenshot.");
+        showStatus(error?.message || "Tangkapan layar tidak bisa dibaca.");
         return;
       }
     }
@@ -148,23 +148,23 @@
 
       if (!response.ok || result.ok !== true) {
         const message = response.status === 503
-          ? "Report email is not configured yet. Please try again later."
+          ? "Email laporan belum diatur. Coba lagi nanti."
           : response.status === 429
-            ? "Too many reports from this connection. Please try again in 15 minutes."
-            : result.error || "The report could not be sent. Please try again.";
+            ? "Terlalu banyak laporan dari koneksi ini. Coba lagi 15 menit lagi."
+            : result.error || "Laporan gagal dikirim. Coba lagi.";
         throw new Error(message);
       }
 
       form.reset();
       clearSelectedImage();
       if (charCount) charCount.textContent = "0 / 1500";
-      showStatus("Report sent successfully. Thank you for helping improve TIKDOWN.", "success");
+      showStatus("Laporan terkirim. Terima kasih sudah membantu memperbaiki Tikdown.", "success");
       formOpenedAt = Date.now();
       if (startedAtField) startedAtField.value = String(formOpenedAt);
     } catch (error) {
       showStatus(error?.name === "AbortError"
-        ? "The request timed out. Check your connection and try again."
-        : error?.message || "Network error. Please check your connection and try again.");
+        ? "Waktu habis. Cek koneksimu lalu coba lagi."
+        : error?.message || "Jaringan bermasalah. Cek koneksimu lalu coba lagi.");
     } finally {
       window.clearTimeout(timeout);
       setBusy(false);

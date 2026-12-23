@@ -1,41 +1,58 @@
+import { isSameSite, rateLimit } from "./_guard.js";
+import { asNumber, isTikTokUrl, normalizeVideo, quotaFrom } from "./_tikwm.js";
 
-const API_ENDPOINT = "https://api.tikwmapi.com/";
+const PAID_ENDPOINT = "https://api.tikwmapi.com/";
+const FREE_ENDPOINT = "https://www.tikwm.com/api/";
+const ATTEMPT_MS = 18_000;
+const USER_AGENT = "TikTokDownloader/2.0 (+https://github.com/CFSTUDIO-project/Tiktok-dowlonder-)";
 
-function isTikTokUrl(value) {
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function callProvider(base, extraHeaders, url, hd) {
+  const endpoint = new URL(base);
+  endpoint.searchParams.set("url", url);
+  if (hd) endpoint.searchParams.set("hd", "1");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ATTEMPT_MS);
   try {
-    const parsed = new URL(value);
-    if (parsed.protocol !== "https:") return false;
-    const host = parsed.hostname.toLowerCase();
-    return host === "tiktok.com" || host.endsWith(".tiktok.com");
-  } catch {
-    return false;
+    const response = await fetch(endpoint, {
+      method: "GET",
+      headers: { accept: "application/json", "user-agent": USER_AGENT, ...extraHeaders },
+      signal: controller.signal
+    });
+    const json = await response.json().catch(() => null);
+    return { response, json };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-function asNumber(value) {
-  if (value === null || value === undefined || value === "") return null;
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
+const succeeded = ({ response, json }) => response.ok && Number(json?.code) === 0 && Boolean(json?.data);
+
+/** Says whether a failed paid call is worth retrying on the free endpoint. */
+function paidFailure({ response, json }) {
+  const code = Number(json?.code);
+  const message = typeof json?.msg === "string" ? json.msg : "";
+  if (response.status === 401 || code === 10401) {
+    return { fallback: true, status: 502, code: 10401, message: "API key ditolak atau belum valid. Periksa Secret TIKWM_API_KEY di Vercel." };
+  }
+  if (code === 10430) {
+    return { fallback: true, status: 429, code, message: "Kuota periode API habis. Cek kuota TikWM atau lepas API key agar memakai jalur gratis." };
+  }
+  if (response.status === 429 || code === 10429) {
+    return { fallback: true, status: 429, code: 10429, message: "Batas request sementara tercapai. Tunggu sebentar lalu coba lagi." };
+  }
+  if (response.status >= 500 || !json) {
+    return { fallback: true, status: 502, code: response.status, message: "Layanan TikWM sedang bermasalah." };
+  }
+  return { fallback: false, status: 502, code: code || response.status, message: friendly(message) };
 }
 
-const MEDIA_DOMAINS = [
-  "tikwm.com", "tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com",
-  "tiktokcdn.net", "tokcdn.com", "tiktokv.com", "byteoversea.com",
-  "ibytedtos.com", "ibyteimg.com", "byteimg.com"
-];
-
-function safeMediaUrl(value) {
-  if (typeof value !== "string" || !value.trim()) return null;
-  try {
-    const parsed = new URL(value);
-    if (parsed.protocol !== "https:") return null;
-    const host = parsed.hostname.toLowerCase();
-    return MEDIA_DOMAINS.some(domain => host === domain || host.endsWith("." + domain))
-      ? parsed.href
-      : null;
-  } catch {
-    return null;
+function friendly(message) {
+  if (/pars|check url|not found|private|unavailable/i.test(message)) {
+    return "TikWM tidak bisa membaca link ini. Pastikan videonya publik dan linknya benar.";
   }
+  return message || "API tidak dapat memproses video ini.";
 }
 
 export default async function handler(req, res) {
@@ -45,167 +62,107 @@ export default async function handler(req, res) {
 
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
-    return res.status(405).json({ ok: false, error: "Method not allowed." });
+    return res.status(405).json({ ok: false, error: "Metode tidak diizinkan." });
+  }
+  if (!isSameSite(req)) {
+    return res.status(403).json({ ok: false, code: "FORBIDDEN_ORIGIN", error: "Permintaan dari situs lain tidak diizinkan." });
+  }
+  const limit = rateLimit(req, "resolve", 40);
+  if (!limit.ok) {
+    res.setHeader("Retry-After", String(limit.retryAfter));
+    return res.status(429).json({ ok: false, code: "RATE_LIMITED", error: "Terlalu banyak permintaan. Coba lagi dalam " + limit.retryAfter + " detik.", retryAfter: limit.retryAfter });
   }
 
   const rawBody = typeof req.body === "string" ? req.body : JSON.stringify(req.body ?? {});
   if (Buffer.byteLength(rawBody, "utf8") > 4096) {
-    return res.status(413).json({ ok: false, code: "BODY_TOO_LARGE", error: "Request body is too large." });
-  }
-
-  const apiKey = process.env.TIKWM_API_KEY;
-  if (!apiKey) {
-    return res.status(503).json({
-      ok: false,
-      code: "API_KEY_MISSING",
-      error: "API key belum dipasang. Tambahkan TIKWM_API_KEY sebagai Secret di Vercel."
-    });
+    return res.status(413).json({ ok: false, code: "BODY_TOO_LARGE", error: "Isi permintaan terlalu besar." });
   }
 
   let body = req.body;
   try {
     if (typeof body === "string") body = JSON.parse(body);
   } catch {
-    return res.status(400).json({ ok: false, error: "Request body bukan JSON yang valid." });
+    return res.status(400).json({ ok: false, error: "Isi permintaan bukan JSON yang valid." });
   }
 
   const inputUrl = typeof body?.url === "string" ? body.url.trim() : "";
-  const hd = body?.hd === true;
-
   if (!inputUrl || !isTikTokUrl(inputUrl)) {
-    return res.status(400).json({
-      ok: false,
-      code: "INVALID_TIKTOK_URL",
-      error: "Masukkan URL video TikTok yang valid (https://www.tiktok.com atau tautan pendek TikTok)."
-    });
+    return res.status(400).json({ ok: false, code: "INVALID_TIKTOK_URL", error: "Masukkan link video TikTok yang valid (https://www.tiktok.com atau link pendek TikTok)." });
   }
-
   if (body?.rightsConsent !== true) {
-    return res.status(400).json({ ok: false, code: "CONSENT_REQUIRED", error: "Please confirm you own this media or have permission to use it." });
+    return res.status(400).json({ ok: false, code: "CONSENT_REQUIRED", error: "Centang dulu pernyataan bahwa video ini milikmu atau kamu punya izin memakainya." });
   }
+  const hd = body?.hd !== false;
 
-  // Redis-backed daily/IP limiting and Origin gate are disabled.
-
-  const endpoint = new URL(API_ENDPOINT);
-  endpoint.searchParams.set("url", inputUrl);
-  if (hd) endpoint.searchParams.set("hd", "1");
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25000);
+  const apiKey = process.env.TIKWM_API_KEY;
+  let quota = quotaFrom(null);
+  let source = "gratis";
+  let fallbackReason = "";
+  let result = null;
+  let failure = null;
 
   try {
-    const upstream = await fetch(endpoint, {
-      method: "GET",
-      headers: {
-        "x-tikwmapi-key": apiKey,
-        "accept": "application/json",
-        "user-agent": "TikTokDownloader/1.0 (+https://github.com/CFSTUDIO-project/Tiktok-dowlonder-)"
-      },
-      signal: controller.signal
-    });
-
-    const quota = {
-      minuteLimit: asNumber(upstream.headers.get("x-ratelimit-limit")),
-      minuteRemaining: asNumber(upstream.headers.get("x-ratelimit-remaining")),
-      minuteResetSeconds: asNumber(upstream.headers.get("x-ratelimit-reset")),
-      periodLimit: asNumber(upstream.headers.get("x-ratelimit-quota-limit")),
-      periodRemaining: asNumber(upstream.headers.get("x-ratelimit-quota-remaining")),
-      periodResetSeconds: asNumber(upstream.headers.get("x-ratelimit-quota-reset"))
-    };
-
-    let result;
-    try {
-      result = await upstream.json();
-    } catch {
-      return res.status(502).json({ ok: false, error: "Respons API bukan JSON yang valid.", quota });
+    if (apiKey) {
+      let paid = null;
+      try {
+        paid = await callProvider(PAID_ENDPOINT, { "x-tikwmapi-key": apiKey }, inputUrl, hd);
+      } catch (error) {
+        failure = { fallback: true, status: error?.name === "AbortError" ? 504 : 502, message: "Tidak dapat menghubungi TikWM API saat ini." };
+      }
+      if (paid) {
+        quota = quotaFrom(paid.response.headers);
+        if (succeeded(paid)) {
+          result = paid;
+          source = "kunci API";
+        } else {
+          failure = paidFailure(paid);
+        }
+      }
+      if (!result && failure && !failure.fallback) {
+        return res.status(failure.status).json({ ok: false, code: failure.code, error: failure.message, quota });
+      }
+      if (!result) fallbackReason = failure?.message || "";
     }
 
-    if (!upstream.ok || Number(result?.code) !== 0 || !result?.data) {
-      const code = Number(result?.code);
-      const status = upstream.status === 429 || code === 10429 || code === 10430
-        ? 429
-        : upstream.status === 401 || code === 10401
-          ? 502
-          : 502;
-
-      let message = typeof result?.msg === "string" ? result.msg : "API tidak dapat memproses video ini.";
-      if (code === 10401) message = "API key ditolak atau belum valid. Periksa Secret TIKWM_API_KEY di Vercel.";
-      if (code === 10429) message = "Batas request sementara tercapai. Tunggu sampai jendela rate limit di-reset.";
-      if (code === 10430) message = "Kuota periode API habis. Cek quota reset atau paket akun TikWM.";
-
-      return res.status(status).json({ ok: false, code: code || upstream.status, error: message, quota });
+    if (!result) {
+      // The free endpoint allows about one request per second, so one polite retry is worth it.
+      for (let attempt = 0; attempt < 2 && !result; attempt += 1) {
+        const free = await callProvider(FREE_ENDPOINT, {}, inputUrl, hd);
+        if (succeeded(free)) {
+          result = free;
+        } else if (attempt === 0 && /limit|second/i.test(String(free.json?.msg || ""))) {
+          await wait(1300);
+        } else {
+          const message = friendly(String(free.json?.msg || ""));
+          const busy = /limit|second/i.test(String(free.json?.msg || ""));
+          return res.status(busy ? 429 : 502).json({
+            ok: false,
+            code: Number(free.json?.code) || free.response.status,
+            error: busy ? "Server gratis sedang sibuk. Coba lagi sebentar." : (fallbackReason ? fallbackReason + " Jalur gratis juga gagal: " + message : message),
+            quota
+          });
+        }
+      }
     }
 
-    const video = result.data;
-    const author = video.author || {};
-    const musicInfo = video.music_info || {};
-
-    const media = {
-      standard: safeMediaUrl(video.play),
-      hd: safeMediaUrl(video.hdplay),
-      watermarked: safeMediaUrl(video.wmplay),
-      music: safeMediaUrl(video.music) || safeMediaUrl(musicInfo.play)
-    };
-
-    // TikWM exposes photo-mode slides as data.images (a list of image URLs).
-    // Keep only HTTPS URLs on known TikTok/TikWM media hosts before they reach the proxy.
-    const rawImages = Array.isArray(video.images) ? video.images : [];
-    const images = rawImages
-      .map(item => typeof item === "string" ? item : item?.url || item?.image_url || item?.src)
-      .map(safeMediaUrl)
-      .filter(Boolean)
-      .slice(0, 50);
-
-    // Some provider responses may additionally expose paired still + motion media.
-    // TikWM's public post schema currently documents images, not a guaranteed Live Photo field,
-    // so this remains optional and is shown only when usable URLs are actually present.
-    const rawLivePhotos = Array.isArray(video.live_photo) ? video.live_photo : [];
-    const livePhotos = rawLivePhotos.map((item, index) => {
-      if (typeof item === "string") return null;
-      const imageUrl = safeMediaUrl(item?.image || item?.image_url || item?.photo || images[index]);
-      const videoUrl = safeMediaUrl(item?.video || item?.video_url || item?.motion || item?.play);
-      return imageUrl && videoUrl ? { imageUrl, videoUrl } : null;
-    }).filter(Boolean);
-
-    if (!media.standard && !media.hd && !media.watermarked && images.length === 0) {
-      return res.status(404).json({ ok: false, error: "API tidak mengembalikan video atau foto untuk tautan ini.", quota });
+    const data = normalizeVideo(result.json.data);
+    if (!data) {
+      return res.status(404).json({ ok: false, error: "API tidak mengembalikan video atau foto untuk link ini.", quota });
     }
 
     return res.status(200).json({
       ok: true,
-      data: {
-        id: String(video.id || video.aweme_id || ""),
-        title: typeof video.title === "string" ? video.title : "TikTok video",
-        cover: typeof video.cover === "string" ? video.cover : "",
-        duration: asNumber(video.duration),
-        size: asNumber(video.size),
-        hdSize: asNumber(video.hd_size),
-        author: {
-          name: typeof author.nickname === "string" ? author.nickname : "TikTok creator",
-          username: typeof author.unique_id === "string" ? author.unique_id : "",
-          avatar: typeof author.avatar === "string" ? author.avatar : ""
-        },
-        musicInfo: {
-          title: typeof musicInfo.title === "string" ? musicInfo.title : "Original sound",
-          author: typeof musicInfo.author === "string" ? musicInfo.author : ""
-        },
-        media,
-        type: images.length && !media.standard && !media.hd && !media.watermarked ? "photo" : "video",
-        images,
-        livePhotos
-      },
-      processedTime: asNumber(result.processed_time),
+      data,
+      source,
+      fallbackReason,
+      processedTime: asNumber(result.json.processed_time),
       quota
     });
   } catch (error) {
     const timedOut = error?.name === "AbortError";
     return res.status(timedOut ? 504 : 502).json({
       ok: false,
-      error: timedOut
-        ? "TikWM API melewati batas waktu. Coba lagi."
-        : "Tidak dapat menghubungi TikWM API saat ini."
+      error: timedOut ? "TikWM melewati batas waktu. Coba lagi." : "Tidak dapat menghubungi TikWM saat ini."
     });
-  } finally {
-    clearTimeout(timeout);
   }
 }
