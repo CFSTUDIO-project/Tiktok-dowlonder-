@@ -78,6 +78,18 @@ test("id: returns the LRC text, 404 when LRCLIB has none, rejects junk ids", asy
   assert.ok(calls.every((url) => url.startsWith("https://lrclib.net/api/get/")));
 });
 
+test("search: different lengths of one song stay apart, the most common first", async () => {
+  globalThis.fetch = async () => json([
+    record(1, "Lights", "Band", { duration: 263 }),
+    record(2, "Lights", "Band", { duration: 200 }),
+    record(3, "Lights", "Band", { duration: 201 }),
+    record(4, "Lights", "Band", { duration: 90 }),
+    record(5, "Lights", "Band", { duration: 150 })
+  ]);
+  const res = makeRes(); await lyrics(request({ q: "lights" }), res);
+  assert.deepEqual(res.body.results.map((song) => song.id), [2, 1, 4]);
+});
+
 const SPOTIFY_ID = "0VjIjW4GlUZAMYd2vXMi3b";
 const oembed = { title: "Blinding Lights", thumbnail_url: "https://i.scdn.co/image/abc", html: '<iframe src="https://open.spotify.com/embed/track/' + SPOTIFY_ID + '?utm_source=oembed"></iframe>' };
 const embedPage = '<html><script id="__NEXT_DATA__" type="application/json">' + JSON.stringify({ props: { pageProps: { state: { data: { entity: { name: "Blinding Lights", artists: [{ name: "The Weeknd" }] } } } } } }) + "</script></html>";
@@ -99,6 +111,25 @@ test("spotify link: reads title and artist, then searches LRCLIB by both", async
   const searchCall = new URL(calls.find((url) => url.includes("lrclib.net/api/search")));
   assert.equal(searchCall.searchParams.get("track_name"), "Blinding Lights");
   assert.equal(searchCall.searchParams.get("artist_name"), "The Weeknd");
+});
+
+test("spotify link: the version as long as the Spotify track comes first", async () => {
+  const page = embedPage.replace('"name":"Blinding Lights",', '"name":"Blinding Lights","duration":200040,');
+  assert.notEqual(page, embedPage);
+  globalThis.fetch = async (url) => {
+    const text = String(url);
+    if (text.startsWith("https://open.spotify.com/oembed")) return json(oembed);
+    if (text.startsWith("https://open.spotify.com/embed/track/")) return new Response(page, { status: 200 });
+    return json([
+      record(1, "Blinding Lights", "The Weeknd", { duration: 263 }),
+      record(2, "Blinding Lights", "The Weeknd", { duration: 262 }),
+      record(3, "Blinding Lights", "The Weeknd", { duration: 200 }),
+      record(4, "Blinding Lights (Remix)", "The Weeknd", { duration: 201 })
+    ]);
+  };
+  const res = makeRes();
+  await lyrics(request({ spotify: "https://open.spotify.com/track/" + SPOTIFY_ID }), res);
+  assert.deepEqual(res.body.results.map((song) => song.id), [3, 4, 1]);
 });
 
 test("spotify link: still works when the artist cannot be read", async () => {

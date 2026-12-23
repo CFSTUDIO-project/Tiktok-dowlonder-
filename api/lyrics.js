@@ -69,25 +69,39 @@ function shape(item) {
 
 const sameSong = (song) => (song.title + "|" + song.artist).toLowerCase().replace(/[^\p{L}\p{N}|]+/gu, "");
 
-/** Synced songs first, one entry per title and artist, instrumentals and empty records removed. */
-function tidy(list) {
-  const seen = new Set();
+/**
+ * Synced songs first, instrumentals and empty records removed. Uploads of one title and artist
+ * within two seconds of each other are one entry. Other lengths stay separate, because a music
+ * video and the single are timed differently: at most three per song, the length most uploads
+ * agree on first. When the wanted length is known (`seconds`), versions that match it lead.
+ */
+function tidy(list, seconds = 0) {
   const songs = (Array.isArray(list) ? list : [])
     .map(shape)
     .filter((song) => song.id && song.title && !song.instrumental && (song.synced || song.plain));
-  const ordered = [...songs.filter((song) => song.synced), ...songs.filter((song) => !song.synced)];
-  const unique = [];
-  for (const song of ordered) {
+  const fits = (song) => Boolean(seconds) && Math.abs(song.duration - seconds) <= 3;
+
+  const groups = new Map();
+  for (const song of [...songs.filter((song) => song.synced), ...songs.filter((song) => !song.synced)]) {
     const key = sameSong(song);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    unique.push(song);
+    const versions = groups.get(key) || [];
+    groups.set(key, versions);
+    const same = versions.find((version) => Math.abs(version.song.duration - song.duration) <= 2);
+    if (same) same.uploads += 1;
+    else versions.push({ song, uploads: 1 });
   }
-  return unique.slice(0, 15);
+
+  return [...groups.values()]
+    .flatMap((versions) => versions
+      .sort((a, b) => b.song.synced - a.song.synced || fits(b.song) - fits(a.song) || b.uploads - a.uploads)
+      .slice(0, 3)
+      .map((version) => version.song))
+    .sort((a, b) => b.synced - a.synced || fits(b) - fits(a))
+    .slice(0, 15);
 }
 
-async function search(params) {
-  return tidy(await lrclib("/search", params));
+async function search(params, seconds) {
+  return tidy(await lrclib("/search", params), seconds);
 }
 
 /* ---------- Spotify link ---------- */
@@ -105,34 +119,35 @@ function spotifyLink(value) {
   return null;
 }
 
-function findArtists(node, depth = 0) {
+/** The object that lists a track's artists also carries its length, in milliseconds. */
+function findTrack(node, depth = 0) {
   if (!node || typeof node !== "object" || depth > 9) return null;
   if (Array.isArray(node.artists) && node.artists.length && node.artists.every((artist) => artist && typeof artist.name === "string")) {
-    return node.artists.map((artist) => artist.name);
+    const length = Number(node.duration);
+    return { artists: node.artists.map((artist) => clean(artist.name, 80)), seconds: length > 1000 ? length / 1000 : 0 };
   }
   for (const value of Object.values(node)) {
-    const found = findArtists(value, depth + 1);
+    const found = findTrack(value, depth + 1);
     if (found) return found;
   }
   return null;
 }
 
-/** Best effort: the public embed page of a track lists its artists. Returns [] when it cannot be read. */
-async function spotifyArtists(trackId) {
+/** Best effort, from the public embed page of a track. Empty when it cannot be read. */
+async function spotifyTrack(trackId) {
   try {
     const { status, body } = await fetchText("https://open.spotify.com/embed/track/" + trackId, { "user-agent": "Mozilla/5.0 (compatible; TikdownLinkPreview/2.0)" });
-    if (status !== 200) return [];
-    const data = body.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-    if (data) {
-      const names = findArtists(JSON.parse(data[1]));
-      if (names?.length) return names.map((name) => clean(name, 80));
+    if (status === 200) {
+      const data = body.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+      const found = data ? findTrack(JSON.parse(data[1])) : null;
+      if (found) return found;
+      const loose = body.match(/"artists":\s*\[\s*\{[^{}]*?"name":\s*"((?:[^"\\]|\\.)*)"/);
+      if (loose) return { artists: [clean(JSON.parse('"' + loose[1] + '"'), 80)], seconds: 0 };
     }
-    const loose = body.match(/"artists":\s*\[\s*\{[^{}]*?"name":\s*"((?:[^"\\]|\\.)*)"/);
-    if (loose) return [clean(JSON.parse('"' + loose[1] + '"'), 80)];
   } catch {
     // fall through
   }
-  return [];
+  return { artists: [], seconds: 0 };
 }
 
 async function fromSpotify(link) {
@@ -148,14 +163,14 @@ async function fromSpotify(link) {
   if (!id) throw new Upstream("Link itu bukan lagu. Tempel link lagu (open.spotify.com/track/…).", 400);
 
   const title = clean(info.title, 120);
-  const artists = await spotifyArtists(id);
+  const { artists, seconds } = await spotifyTrack(id);
   const firstArtist = artists[0] || "";
   const cover = typeof info.thumbnail_url === "string" && /^https:\/\/[a-z0-9.-]*(scdn\.co|spotifycdn\.com)\//i.test(info.thumbnail_url) ? info.thumbnail_url : "";
 
   let results = [];
-  if (firstArtist) results = await search({ track_name: title, artist_name: firstArtist });
-  if (!results.length) results = await search({ q: [title, firstArtist].filter(Boolean).join(" ") });
-  if (!results.length && firstArtist) results = await search({ q: title });
+  if (firstArtist) results = await search({ track_name: title, artist_name: firstArtist }, seconds);
+  if (!results.length) results = await search({ q: [title, firstArtist].filter(Boolean).join(" ") }, seconds);
+  if (!results.length && firstArtist) results = await search({ q: title }, seconds);
   return { source: { title, artist: artists.join(", "), cover }, results };
 }
 
