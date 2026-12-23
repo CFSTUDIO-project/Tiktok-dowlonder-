@@ -1,438 +1,486 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#101114" />
+    <meta name="theme-color" content="#17123D" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="Unduh video TikTok tanpa watermark, ambil audio dan foto, lalu buat lirik berjalan otomatis dari suaranya. Untuk video milikmu atau yang kamu punya izinnya." />
+    <title>Tikdown — unduh video TikTok + lirik otomatis</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
-    <meta name="description" content="A private, browser-first media utility for videos you own or are authorized to download." />
-    <title>TikTok downloader — TIKDOWN</title>
-    <style>
-      html, body { min-height: 100%; margin: 0; }
-    </style>
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..700&display=swap" rel="stylesheet" />
   </head>
   <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+      <defs>
+        <symbol id="i-paste" viewBox="0 0 24 24"><path d="M9 4h6v3H9z"/><path d="M15 5.5h2A1.5 1.5 0 0 1 18.5 7v12a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V7A1.5 1.5 0 0 1 7 5.5h2"/></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+        <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4"/><path d="M5 19h14"/></symbol>
+        <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/></symbol>
+        <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.5 19 18M8 15.5 19 6"/></symbol>
+        <symbol id="i-image" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4.5L13 16l2.5-2.5L19 17"/></symbol>
+        <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5h4"/></symbol>
+        <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.2-2h5.6L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-9Z"/><circle cx="12" cy="13" r="3.2"/></symbol>
+        <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/></symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14" stroke-width="3.4"/></symbol>
+        <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+        <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+        <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3 19.5h18L12 4Z"/><path d="M12 10v4.5M12 17v.1"/></symbol>
+        <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m7 7-7-7 7-7"/></symbol>
+        <symbol id="i-send" viewBox="0 0 24 24"><path d="m21 3-7.2 18-3.9-7.9L2 9.2 21 3Z"/><path d="M21 3 9.9 13.1"/></symbol>
+        <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M9 7V5h6v2M7 7l1 12h8l1-12"/></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="i-out" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+        <symbol id="i-film" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m10 9.5 5 2.5-5 2.5v-5Z"/></symbol>
+      </defs>
+    </svg>
+
+    <a class="skip" href="#main">Lewati ke konten</a>
+
     <div id="updateToast" class="update-toast" role="status" aria-live="polite" hidden>
       <span class="update-toast-mark" aria-hidden="true"></span>
-      <span>The website has been updated</span>
+      <span>Situs sudah diperbarui</span>
     </div>
 
-    <div class="ambient ambient-one" aria-hidden="true"></div>
-    <div class="ambient ambient-two" aria-hidden="true"></div>
-
     <header class="topbar">
-      <a class="brand" href="/" aria-label="TikTok downloader home">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="brand-name">TIK<span>DOWN</span></span>
+      <a class="brand" href="/" aria-label="Tikdown, halaman utama">
+        <span class="brand-mark" aria-hidden="true"><i></i></span>
+        <span class="brand-name">Tikdown</span>
       </a>
-      <div class="topbar-right">
-        <span class="api-indicator"><span class="status-dot"></span><span id="apiStatus">API waiting</span></span>
-        <a class="top-link" href="https://github.com/CFSTUDIO-project/Tiktok-dowlonder-" target="_blank" rel="noreferrer">Open source <span aria-hidden="true">↗</span></a>
-        <a class="report-open-button" id="openReport" href="#downloader-report" aria-label="Open Downloader report">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.75A1.75 1.75 0 0 1 6.75 3h10.5A1.75 1.75 0 0 1 19 4.75v14.5A1.75 1.75 0 0 1 17.25 21H6.75A1.75 1.75 0 0 1 5 19.25z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/><path d="m16.5 3 .5 2"/></svg>
-          <span>Report bug</span>
-        </a>
-      </div>
+      <nav class="topnav" aria-label="Menu utama">
+        <span class="api-indicator" title="Status koneksi ke penyedia data"><span class="status-dot"></span><span id="apiStatus">API menunggu</span></span>
+        <button class="chip-button" id="openStudio" type="button"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span>Studio lirik</span></button>
+        <a class="chip-button" id="openReport" href="#downloader-report" aria-label="Lapor bug"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg><span>Lapor bug</span></a>
+      </nav>
     </header>
 
-    <main class="page-shell">
-      <section class="hero">
-        <div class="eyebrow"><span class="eyebrow-line"></span> CREATOR MEDIA TOOLKIT <span class="eyebrow-index">01 / 01</span></div>
-        <h1>TikTok <span>downloader</span><sup>↗</sup></h1>
-        <p class="hero-copy">Bring your own link. Preview the media. Choose the version that fits.</p>
-        <div class="hero-meta">
-          <span><span class="meta-mark">01</span> VIDEO, PHOTO & AUDIO</span>
-          <span><span class="meta-mark">02</span> BROWSER-SIDE EXPORT</span>
-          <span><span class="meta-mark">03</span> NO SAVED FILES</span>
+    <main class="page" id="main">
+      <section class="hero" aria-labelledby="heroTitle">
+        <h1 class="karaoke" id="heroTitle" aria-label="Tempel link, ambil videonya.">
+          <span aria-hidden="true">
+            <span class="kw" style="--i:0">Tempel</span>
+            <span class="kw" style="--i:1">link,</span>
+            <span class="kw" style="--i:2">ambil</span>
+            <span class="kw" style="--i:3">videonya.</span>
+            <i class="ball"></i>
+          </span>
+        </h1>
+        <p class="lede">Unduh video tanpa watermark, ambil audio dan foto, lalu jadikan lirik berjalan yang bisa kamu simpan.</p>
+      </section>
+
+      <section class="panel intake" aria-label="Analisis link">
+        <form id="analyzeForm" novalidate>
+          <label class="sr-only" for="tiktokUrl">Link TikTok</label>
+          <div class="url-row">
+            <input id="tiktokUrl" name="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel link TikTok di sini" />
+            <button class="key key-small" id="pasteButton" type="button"><svg class="ic" aria-hidden="true"><use href="#i-paste"/></svg><span>Tempel</span></button>
+            <button class="icon-button" id="clearUrl" type="button" aria-label="Hapus link" hidden><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+          </div>
+          <label class="check" for="rightsConsent">
+            <input id="rightsConsent" type="checkbox" />
+            <span>Video ini milikku, atau aku punya izin dari pemiliknya untuk mengunduh dan mengeditnya.</span>
+          </label>
+          <div class="actions">
+            <button class="key key-primary" id="analyzeButton" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg><span>Analisis</span></button>
+            <button class="key key-ghost" id="batchToggle" type="button" aria-expanded="false" aria-controls="batchPanel"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Banyak link</span></button>
+          </div>
+          <p class="hint" id="urlHint">Pesan “Bagikan” dari TikTok juga boleh ditempel. Linknya diambil otomatis.</p>
+          <p id="notice" class="notice" role="alert" hidden></p>
+        </form>
+
+        <div class="batch" id="batchPanel" hidden>
+          <label for="batchInput">Satu link per baris, maksimal 20</label>
+          <textarea id="batchInput" rows="5" spellcheck="false" placeholder="https://vt.tiktok.com/…&#10;https://www.tiktok.com/@nama/video/…"></textarea>
+          <div class="actions">
+            <button class="key key-primary" id="batchStart" type="button"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Ambil semua</span></button>
+            <button class="key key-ghost" id="batchSave" type="button" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Simpan ZIP</span></button>
+          </div>
+          <ol class="rows" id="batchList"></ol>
+        </div>
+
+        <div class="quota" id="quotaCard" hidden>
+          <div><strong id="quotaTitle">Kuota API</strong><small id="quotaDetail"></small></div>
+          <div class="meter"><span id="quotaMeter"></span></div>
         </div>
       </section>
 
-      <section class="workspace" aria-label="Downloader workspace">
-        <div class="input-panel panel">
-          <div class="panel-heading">
+      <section class="result" id="resultSection" aria-label="Hasil analisis" hidden>
+        <div class="stage">
+          <div class="phone" id="previewFrame">
+            <video id="videoPreview" playsinline controls preload="metadata"></video>
+            <div class="phone-empty" id="previewEmpty" hidden>
+              <svg class="ic" aria-hidden="true"><use href="#i-film"/></svg>
+              <p id="previewEmptyText">Pratinjau tidak bisa diputar di HP ini. Unduhannya tetap bisa dipakai.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="deck">
+          <header class="clip-head">
+            <img id="authorAvatar" alt="" width="44" height="44" hidden />
             <div>
-              <div class="section-kicker">START HERE / 01</div>
-              <h2>Paste a video link</h2>
+              <h2 id="clipTitle">Judul video</h2>
+              <p id="clipMeta"></p>
             </div>
-            <span class="step-number">01</span>
+          </header>
+
+          <div class="tabs" role="tablist" aria-label="Pilihan unduhan">
+            <button class="tab" role="tab" id="tab-video" aria-controls="panel-video" aria-selected="true" type="button">Video</button>
+            <button class="tab" role="tab" id="tab-audio" aria-controls="panel-audio" aria-selected="false" tabindex="-1" type="button">Audio</button>
+            <button class="tab" role="tab" id="tab-tools" aria-controls="panel-tools" aria-selected="false" tabindex="-1" type="button">Alat</button>
+            <button class="tab" role="tab" id="tab-info" aria-controls="panel-info" aria-selected="false" tabindex="-1" type="button">Info</button>
           </div>
 
-          <form id="analyzeForm" novalidate>
-            <label class="field-label" for="tiktokUrl">TIKTOK URL</label>
-            <div class="url-field">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l2-2A5 5 0 0 0 12 3.93l-1.15 1.15M14 11a5 5 0 0 0-7.07 0l-2 2A5 5 0 0 0 12 20.07l1.15-1.15"/></svg>
-              <input id="tiktokUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://www.tiktok.com/@creator/video/..." aria-describedby="urlHint" required />
-              <button id="clearUrl" class="clear-input" type="button" aria-label="Clear URL" hidden>×</button>
-            </div>
-            <p id="urlHint" class="field-hint">Public TikTok links and short links are supported by the API provider.</p>
+          <div class="tabpanel" role="tabpanel" id="panel-video" aria-labelledby="tab-video">
+            <fieldset class="choices">
+              <legend>Kualitas</legend>
+              <label class="choice">
+                <input type="radio" name="quality" value="standard" checked />
+                <span class="choice-body"><strong>Standar</strong><small id="metaStandard">—</small></span>
+              </label>
+              <label class="choice" id="choiceHd">
+                <input type="radio" name="quality" value="hd" />
+                <span class="choice-body"><strong>HD</strong><small id="metaHd">—</small></span>
+              </label>
+            </fieldset>
+            <p class="verdict" id="hdVerdict" data-tone="unknown" hidden></p>
 
-            <label class="permission-check">
-              <input id="rightsConsent" type="checkbox" />
-              <span class="custom-check" aria-hidden="true"></span>
-              <span>I own this video or have permission from the rights holder to download and edit it.</span>
-            </label>
-
-            <button class="primary-button" id="analyzeButton" type="submit">
-              <span>Analyze link</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
-            </button>
-          </form>
-
-          <div class="privacy-note">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
-            <span>Media is streamed on demand. Edited exports run locally in your browser; files are not stored by this site.</span>
-          </div>
-        </div>
-
-        <aside class="side-panel">
-          <div class="side-card panel">
-            <div class="section-kicker">BUILT FOR CONTROL</div>
-            <div class="side-feature">
-              <span class="feature-icon">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m10 8 6 4-6 4V8Z"/></svg>
-              </span>
-              <div><strong>Review before export</strong><p>Check the actual clip and its details first.</p></div>
-            </div>
-            <div class="side-divider"></div>
-            <div class="side-feature">
-              <span class="feature-icon">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2"/><circle cx="15" cy="16" r="2"/></svg>
-              </span>
-              <div><strong>Choose your output</strong><p>Standard, HD, audio-only, or muted video.</p></div>
-            </div>
-            <div class="side-divider"></div>
-            <div class="side-feature">
-              <span class="feature-icon">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg>
-              </span>
-              <div><strong>Real processing feedback</strong><p>Progress is based on transferred bytes or encoder events—not a timer.</p></div>
-            </div>
-          </div>
-          <div class="quota-card panel" id="quotaCard" hidden>
-            <div class="section-kicker">PROVIDER QUOTA</div>
-            <div class="quota-main"><strong id="quotaRemaining">—</strong><span>requests remaining</span></div>
-            <div class="quota-track"><span id="quotaFill"></span></div>
-            <p id="quotaReset" class="quota-caption">Quota data is provided by TikWM.</p>
-          </div>
-        </aside>
-      </section>
-
-      <section class="result-section" id="resultSection" hidden>
-        <div class="result-heading">
-          <div><div class="section-kicker">MEDIA FOUND / 02</div><h2>Review your media</h2></div>
-          <span class="result-ready"><span></span> READY TO REVIEW</span>
-        </div>
-
-        <div class="result-grid">
-          <div class="preview-card panel" id="previewCard">
-            <div class="preview-topline"><span>LIVE PREVIEW</span><span id="durationLabel">—</span></div>
-            <div class="video-wrap" id="videoWrap">
-              <video id="videoPreview" controls playsinline preload="metadata"></video>
-              <div class="preview-empty" id="videoEmpty" hidden>Video preview unavailable</div>
-            </div>
-            <div class="audio-wrap" id="audioWrap" hidden>
-              <div class="audio-art">
-                <span class="audio-disc"><i></i><i></i><i></i><i></i><i></i></span>
+            <fieldset class="options">
+              <legend>Opsi</legend>
+              <label class="switch"><input type="checkbox" id="optMute" /><span>Tanpa suara <small>cepat, kualitas gambar tidak berubah</small></span></label>
+              <label class="switch"><input type="checkbox" id="optCompat" /><span>Ubah ke H.264 <small>untuk HP yang menampilkan layar hitam</small></span></label>
+              <label class="switch"><input type="checkbox" id="optCompress" /><span>Kecilkan ukuran file <small id="compressNote">kualitas lebih rendah, file lebih kecil</small></span></label>
+              <div class="slider" id="compressBox" hidden>
+                <label for="compressQuality">Kualitas hasil</label>
+                <input id="compressQuality" type="range" min="1" max="10" step="1" value="6" />
+                <output id="compressValue" for="compressQuality">6 dari 10</output>
               </div>
-              <div class="audio-info"><span class="section-kicker">ORIGINAL SOUND</span><strong id="musicTitle">TikTok audio</strong><span id="musicAuthor">—</span></div>
-              <audio id="audioPreview" controls preload="metadata"></audio>
+            </fieldset>
+
+            <div class="namebox">
+              <label for="fileName">Nama file</label>
+              <input id="fileName" type="text" maxlength="80" autocomplete="off" spellcheck="false" />
             </div>
-            <div class="clip-info">
-              <div class="creator-avatar" id="creatorAvatar">T</div>
-              <div class="creator-lines"><strong id="creatorName">Creator</strong><span id="creatorHandle">@creator</span></div>
-              <span class="clip-id" id="clipId">ID —</span>
-            </div>
-            <p class="clip-caption" id="clipCaption">—</p>
+            <button class="key key-primary key-wide" id="downloadVideo" type="button"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Unduh video</span></button>
           </div>
 
-          <div class="export-card panel" id="exportCard">
-            <div class="export-topline"><div class="section-kicker">OUTPUT SETTINGS / 03</div><span class="step-number">03</span></div>
-            <div class="mode-tabs" role="tablist" aria-label="Media type">
-              <button class="mode-tab active" type="button" role="tab" aria-selected="true" data-tab="video">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg> Video
-              </button>
-              <button class="mode-tab" type="button" role="tab" aria-selected="false" data-tab="music">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> Music
-              </button>
+          <div class="tabpanel" role="tabpanel" id="panel-audio" aria-labelledby="tab-audio" hidden>
+            <div class="soundcard">
+              <span class="vinyl" aria-hidden="true"></span>
+              <div><strong id="soundTitle">Suara asli</strong><small id="soundMeta"></small></div>
             </div>
-
-            <div id="videoOptions" class="option-area">
-              <div class="option-block">
-                <div class="option-heading"><span>VIDEO QUALITY</span><span class="option-hint">Choose source</span></div>
-                <div class="quality-options">
-                  <button type="button" class="quality-card selected" data-quality="standard" id="standardQuality">
-                    <span class="quality-radio"></span><strong>Standard</strong><small>Regular source</small>
-                  </button>
-                  <button type="button" class="quality-card" data-quality="hd" id="hdQuality">
-                    <span class="quality-radio"></span><strong>HD</strong><small>Higher bitrate</small><span class="hd-tag">HD</span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="option-block">
-                <div class="option-heading"><span>VIDEO OPTIONS</span><span class="option-hint">Optional processing</span></div>
-                <label class="switch-row">
-                  <span><strong>Video only</strong><small>Remove the audio track</small></span>
-                  <input id="muteVideo" type="checkbox" /><i class="switch"></i>
-                </label>
-                <label class="switch-row">
-                  <span><strong>Compress video</strong><small>Re-encode in your browser</small></span>
-                  <input id="compressVideo" type="checkbox" /><i class="switch"></i>
-                </label>
-                <div class="compression-control" id="compressionControl" hidden>
-                  <div class="range-heading"><label for="videoQuality">BURY / FILE SIZE</label><strong id="videoQualityLabel">Balanced · 4/10</strong></div>
-                  <input id="videoQuality" type="range" min="1" max="10" value="4" step="1" />
-                  <div class="range-ends"><span>Smaller, blurrier</span><span>Clearer, larger</span></div>
-                  <p class="tiny-note">Lower settings reduce video bitrate and audio bitrate. Very low settings can make details and sound noticeably degraded.</p>
-                </div>
-              </div>
+            <audio id="audioPreview" controls preload="none" aria-label="Pratinjau audio" hidden></audio>
+            <button class="key key-primary key-wide" id="downloadAudio" type="button"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><span>Unduh audio</span></button>
+            <div class="namebox">
+              <label for="mp3Bitrate">Kualitas MP3</label>
+              <select id="mp3Bitrate">
+                <option value="32">32 kbps, paling kecil</option>
+                <option value="64">64 kbps</option>
+                <option value="96">96 kbps</option>
+                <option value="128" selected>128 kbps, seimbang</option>
+                <option value="192">192 kbps, paling jernih</option>
+              </select>
             </div>
+            <button class="key key-ghost key-wide" id="convertMp3" type="button"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><span>Simpan sebagai MP3</span></button>
+            <button class="key key-lyrics key-wide" id="lyricsFromAudio" type="button"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span>Buat lirik otomatis dari video ini</span></button>
+          </div>
 
-            <div id="musicOptions" class="option-area" hidden>
-              <div class="option-block">
-                <div class="option-heading"><span>AUDIO EXPORT</span><span class="option-hint">MP3</span></div>
-                <div class="audio-summary"><span class="audio-summary-icon">♪</span><div><strong>Original sound</strong><small>Extracted audio from this video</small></div></div>
-                <label class="switch-row">
-                  <span><strong>Compress audio</strong><small>Re-encode to a lower MP3 bitrate</small></span>
-                  <input id="compressAudio" type="checkbox" /><i class="switch"></i>
-                </label>
-                <div id="audioBitrateControl" class="compression-control" hidden>
-                  <label class="field-label" for="audioBitrate">AUDIO BITRATE</label>
-                  <select id="audioBitrate" class="select-field">
-                    <option value="32">32 kbps · Very low</option>
-                    <option value="48">48 kbps · Low</option>
-                    <option value="64">64 kbps · Compact</option>
-                    <option value="96" selected>96 kbps · Balanced</option>
-                    <option value="128">128 kbps · Clear</option>
-                  </select>
-                </div>
-              </div>
+          <div class="tabpanel" role="tabpanel" id="panel-tools" aria-labelledby="tab-tools" hidden>
+            <div class="trim">
+              <div class="trim-head"><strong>Potong bagian</strong><output id="trimLabel">0:00 – 0:00</output></div>
+              <label class="sr-only" for="trimStart">Mulai</label>
+              <input id="trimStart" type="range" min="0" max="1" step="0.1" value="0" />
+              <label class="sr-only" for="trimEnd">Selesai</label>
+              <input id="trimEnd" type="range" min="0" max="1" step="0.1" value="1" />
+              <label class="switch"><input type="checkbox" id="trimPrecise" /><span>Potong presisi <small>lebih lambat, tepat sampai frame</small></span></label>
             </div>
+            <ul class="tools">
+              <li><button class="tool" id="runTrim" type="button"><svg class="ic" aria-hidden="true"><use href="#i-scissors"/></svg><span><strong>Potong video</strong><small>simpan bagian yang dipilih</small></span></button></li>
+              <li><button class="tool" id="runGif" type="button"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span><strong>Jadikan GIF</strong><small>maksimal 10 detik dari bagian terpilih</small></span></button></li>
+              <li><button class="tool" id="runRingtone" type="button"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg><span><strong>Nada dering MP3</strong><small>maksimal 30 detik, halus di awal dan akhir</small></span></button></li>
+              <li><button class="tool" id="grabFrame" type="button"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span><strong>Simpan frame</strong><small>gambar dari posisi pratinjau sekarang</small></span></button></li>
+              <li><button class="tool" id="downloadCover" type="button"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span><strong>Unduh cover</strong><small>gambar sampul video</small></span></button></li>
+            </ul>
+            <p class="hint">Alat video berjalan di HP-mu. Pertama kali, mesinnya (sekitar 31 MB) diunduh dulu.</p>
+          </div>
 
-            <div class="export-footer">
-              <div class="filename-row"><span>FILE NAME</span><strong id="filenamePreview">Tiktok_downloader_•••••.mp4</strong></div>
-              <button id="downloadButton" class="download-button" type="button">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16"/></svg>
-                <span>Download video</span>
-              </button>
-              <p class="export-footnote">Downloads are for content you own or are authorized to use. Respect creator rights and platform rules.</p>
+          <div class="tabpanel" role="tabpanel" id="panel-info" aria-labelledby="tab-info" hidden>
+            <dl class="stats" id="statsGrid"></dl>
+            <div class="caption">
+              <div class="caption-head"><strong>Keterangan</strong><button class="mini" id="copyCaption" type="button"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span>Salin</span></button></div>
+              <p id="captionText"></p>
+            </div>
+            <div class="caption" id="hashtagBox" hidden>
+              <div class="caption-head"><strong>Hashtag</strong><button class="mini" id="copyHashtags" type="button"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span>Salin semua</span></button></div>
+              <ul class="chips" id="hashtagList"></ul>
             </div>
           </div>
         </div>
       </section>
 
-      <section class="photo-section panel" id="photoSection" hidden aria-label="Photo carousel downloader">
-        <div class="photo-section-head">
-          <div>
-            <div class="section-kicker">PHOTO MODE / SELECT</div>
-            <h3>Choose your slides</h3>
-            <p>Pick only the images you want. Multiple selections are packed into one ZIP.</p>
-          </div>
-          <span class="photo-count-badge" id="photoTotal">0 PHOTOS</span>
-        </div>
-        <div class="photo-toolbar">
-          <div class="photo-selection-count"><strong id="photoSelectedCount">0</strong><span>selected</span></div>
-          <div class="photo-toolbar-actions">
-            <button type="button" class="text-action" id="selectAllPhotos">Select all</button>
-            <span class="toolbar-separator"></span>
-            <button type="button" class="text-action" id="clearPhotoSelection">Clear</button>
+      <section class="photos" id="photoSection" aria-label="Foto" hidden>
+        <div class="section-head">
+          <h2>Foto slideshow</h2>
+          <div class="actions">
+            <button class="mini" id="selectAllPhotos" type="button">Pilih semua</button>
+            <button class="key key-primary key-small" id="downloadPhotos" type="button"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Unduh terpilih</span></button>
           </div>
         </div>
-        <div class="photo-grid" id="photoGrid"></div>
-        <div class="photo-download-row">
-          <p id="photoDownloadHint">Select the slides you want to save.</p>
-          <button type="button" class="photo-download-button" id="downloadSelectedPhotos" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16"/></svg>
-            <span>Download selected</span>
-          </button>
-        </div>
-        <p class="photo-live-note" id="livePhotoNote" hidden>Motion clips were supplied for some slides. Available stills and motion files will be included in the export.</p>
+        <ul class="photo-grid" id="photoGrid"></ul>
       </section>
 
-      <section class="progress-section panel" id="progressSection" aria-live="polite" hidden>
-        <div class="progress-header"><div><div class="section-kicker">WORK IN PROGRESS</div><h3 id="progressTitle">Preparing your file</h3></div><span id="progressPercent" class="progress-percent">—</span></div>
-        <div class="progress-track"><span id="progressFill" class="progress-fill is-indeterminate"></span></div>
-        <div class="progress-meta"><span id="progressStage">Connecting to media source</span><span id="progressDetail">Waiting for response…</span></div>
-        <div id="stageList" class="stage-list">
-          <span class="stage active" data-stage="analysis"><i></i> Analyze</span>
-          <span class="stage" data-stage="transfer"><i></i> Transfer</span>
-          <span class="stage" data-stage="process"><i></i> Process</span>
-          <span class="stage" data-stage="export"><i></i> Export</span>
+      <section class="history" id="historySection" aria-label="Riwayat" hidden>
+        <div class="section-head">
+          <h2>Terakhir dibuka</h2>
+          <button class="mini" id="clearHistory" type="button"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span>Hapus riwayat</span></button>
         </div>
+        <ul class="rows" id="historyList"></ul>
+        <p class="hint">Riwayat hanya tersimpan di browser ini.</p>
       </section>
 
-      <section class="terminal-shell panel" id="terminalShell" aria-label="TIKDOWN live activity console">
-        <div class="terminal-dock">
-          <div class="terminal-dock-meta">
-            <span class="terminal-icon" aria-hidden="true">&gt;_</span>
-            <span class="terminal-dock-title">LIVE CONSOLE</span>
-            <span class="terminal-status" id="terminalStatus" data-state="ready">STANDBY</span>
-            <span class="terminal-count" id="terminalCount">0 EVENTS</span>
-          </div>
-          <button class="terminal-toggle" id="terminalToggle" type="button" aria-controls="terminalBody" aria-expanded="false">Show console</button>
-        </div>
-        <div class="terminal-body" id="terminalBody" hidden inert>
-          <div class="terminal-toolbar">
-            <div class="terminal-stream-label"><span class="terminal-stream-dot"></span> EVENT STREAM <span id="terminalOperation">READY</span></div>
-            <div class="terminal-actions">
-              <button type="button" id="terminalClear">Clear</button>
-              <button type="button" id="terminalExpand">Expand</button>
-            </div>
-          </div>
-          <div class="terminal-progress-wrap" id="terminalProgressWrap" hidden>
-            <div class="terminal-progress-meta"><span id="terminalProgressLabel">Transfer</span><strong id="terminalProgressValue">—</strong></div>
-            <div class="terminal-progress-track"><span id="terminalProgressFill"></span></div>
-          </div>
-          <div class="terminal-log" id="terminalLog" role="log" aria-live="off" aria-label="Live application event log">
-            <div class="terminal-empty" id="terminalEmpty">Waiting for a real Analyze, Preview, or Download event…</div>
-          </div>
-          <p class="terminal-footnote">Events are captured from actual application steps. Media URLs and credentials are hidden.</p>
-          <span class="terminal-sr-only" id="terminalAnnouncement" aria-live="polite" aria-atomic="true"></span>
-        </div>
-      </section>
-
+      <details class="logpanel" id="logPanel">
+        <summary>Log teknis</summary>
+        <ol id="logList"></ol>
+      </details>
 
       <section class="report-view" id="downloader-report" aria-labelledby="reportTitle" tabindex="-1">
         <div class="report-topline">
-          <div class="report-breadcrumb"><span class="report-breadcrumb-mark"></span> TIKDOWN <span>/</span> SUPPORT CHANNEL</div>
-          <a class="report-back-button" id="reportBack" href="/" aria-label="Back to TikTok downloader">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"/></svg>
-            <span>Back to downloader</span>
+          <a class="report-back-button" id="reportBack" href="/" aria-label="Kembali ke Tikdown">
+            <svg class="ic" aria-hidden="true"><use href="#i-back"/></svg>
+            <span>Kembali</span>
           </a>
         </div>
 
         <div class="report-layout">
           <aside class="report-aside">
-            <div class="report-aside-art" aria-hidden="true">
-              <div class="report-art-grid"></div>
-              <svg viewBox="0 0 360 260" role="presentation">
-                <defs>
-                  <linearGradient id="reportStroke" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stop-color="#ff7185"/>
-                    <stop offset="1" stop-color="#a91f37"/>
-                  </linearGradient>
-                  <radialGradient id="reportGlow">
-                    <stop offset="0" stop-color="#ed334e" stop-opacity=".24"/>
-                    <stop offset="1" stop-color="#ed334e" stop-opacity="0"/>
-                  </radialGradient>
-                </defs>
-                <circle cx="180" cy="128" r="116" fill="url(#reportGlow)"/>
-                <circle cx="180" cy="128" r="91" fill="none" stroke="#ffffff" stroke-opacity=".09" stroke-dasharray="2 8"/>
-                <circle cx="180" cy="128" r="68" fill="none" stroke="url(#reportStroke)" stroke-opacity=".7" stroke-width="1.4"/>
-                <circle cx="180" cy="128" r="48" fill="#1b171d" stroke="#ffffff" stroke-opacity=".13"/>
-                <path d="M151 93h44a8 8 0 0 1 8 8v48a8 8 0 0 1-8 8h-30l-15 10v-58a16 16 0 0 1 1-16Z" fill="none" stroke="#ff8798" stroke-width="2" stroke-linejoin="round"/>
-                <path d="M163 116h28M163 128h28M163 140h17" stroke="#f3d7dc" stroke-opacity=".9" stroke-width="2" stroke-linecap="round"/>
-                <path d="M180 20v18M180 218v18M72 128h18M270 128h18" stroke="#ed5268" stroke-width="1.5" stroke-linecap="round" opacity=".8"/>
-                <circle cx="180" cy="20" r="3" fill="#ff8393"/>
-                <circle cx="288" cy="128" r="3" fill="#ff8393"/>
-                <circle cx="76" cy="128" r="3" fill="#ff8393"/>
-                <path d="m240 55 8 8m-8 0 8-8M106 190l8 8m-8 0 8-8" stroke="#a5a5af" stroke-opacity=".65" stroke-width="1.5" stroke-linecap="round"/>
-              </svg>
-              <span class="report-art-index">FIG. 01 / SIGNAL</span>
-            </div>
-
-            <div class="report-aside-copy">
-              <span class="report-eyebrow">MAKE IT BETTER</span>
-              <h2>Good tools get better through clear feedback.</h2>
-              <p>Tell us what happened. A precise report helps us find the issue without guessing.</p>
-            </div>
-
-            <div class="report-flow">
-              <div class="report-flow-item"><span>01</span><div><strong>Describe</strong><small>Explain what went wrong.</small></div></div>
-              <div class="report-flow-line"></div>
-              <div class="report-flow-item"><span>02</span><div><strong>Attach</strong><small>Add a screenshot when useful.</small></div></div>
-              <div class="report-flow-line"></div>
-              <div class="report-flow-item"><span>03</span><div><strong>Send</strong><small>The report goes to the TIKDOWN inbox.</small></div></div>
-            </div>
-            <div class="report-aside-foot"><span class="report-lock-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M12 14v3"/></svg></span> PRIVATE REPORT CHANNEL <span>·</span> NO PUBLIC POST</div>
+            <h2>Laporan yang jelas bikin perbaikan lebih cepat.</h2>
+            <p>Ceritakan apa yang terjadi. Makin tepat laporannya, makin cepat masalahnya ketemu tanpa menebak-nebak.</p>
+            <ol class="report-flow">
+              <li><strong>Jelaskan</strong><small>Apa yang kamu lakukan dan apa yang terjadi.</small></li>
+              <li><strong>Lampirkan</strong><small>Tambah tangkapan layar kalau membantu.</small></li>
+              <li><strong>Kirim</strong><small>Laporan masuk ke kotak masuk dukungan Tikdown.</small></li>
+            </ol>
+            <p class="report-lock"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Laporan dikirim pribadi, tidak diposting publik.</span></p>
           </aside>
 
           <div class="report-form-card">
-            <div class="report-form-heading">
-              <div class="report-form-kicker"><span></span> REPORT / 01</div>
-              <h1 id="reportTitle">Downloader <em>report</em></h1>
-              <p>Share the details below. Enter a valid email address so we can send your report status and follow-up updates.</p>
-            </div>
+            <h1 id="reportTitle">Laporkan masalah</h1>
+            <p class="report-lede">Isi detail di bawah. Pakai email yang aktif agar kami bisa mengirim kabar tindak lanjut.</p>
 
             <form id="reportForm" novalidate>
               <div class="report-field-grid">
                 <div class="report-field">
-                  <label for="reportName">NAME / USERNAME <span>REQUIRED</span></label>
-                  <input id="reportName" name="name" type="text" maxlength="60" autocomplete="nickname" placeholder="How should we address you?" required />
+                  <label for="reportName">Nama atau username <span>wajib</span></label>
+                  <input id="reportName" name="name" type="text" maxlength="60" autocomplete="nickname" placeholder="Mau dipanggil apa?" required />
                 </div>
                 <div class="report-field">
-                  <label for="reportEmail">EMAIL <span>REQUIRED</span></label>
-                  <input id="reportEmail" name="email" type="email" maxlength="120" autocomplete="email" placeholder="you@example.com" required />
+                  <label for="reportEmail">Email <span>wajib</span></label>
+                  <input id="reportEmail" name="email" type="email" maxlength="120" autocomplete="email" placeholder="kamu@contoh.com" required />
                 </div>
               </div>
 
               <div class="report-field">
-                <label for="reportCategory">ISSUE CATEGORY <span>REQUIRED</span></label>
+                <label for="reportCategory">Jenis masalah <span>wajib</span></label>
                 <div class="report-select-wrap">
                   <select id="reportCategory" name="category" required>
-                    <option value="" selected disabled>Select what went wrong</option>
-                    <option value="Analyze problem">Analyze problem</option>
-                    <option value="Video download">Video download</option>
-                    <option value="HD / quality / audio">HD / quality / audio</option>
-                    <option value="Photo download">Photo download</option>
-                    <option value="Interface / layout">Interface / layout</option>
-                    <option value="Other">Other</option>
+                    <option value="" selected disabled>Pilih yang paling cocok</option>
+                    <option value="Analyze problem">Gagal saat analisis</option>
+                    <option value="Video download">Unduh video</option>
+                    <option value="HD / quality / audio">HD / kualitas / audio</option>
+                    <option value="Photo download">Unduh foto</option>
+                    <option value="Interface / layout">Tampilan / layout</option>
+                    <option value="Other">Lainnya (termasuk lirik otomatis)</option>
                   </select>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+                  <svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg>
                 </div>
               </div>
 
               <div class="report-field">
-                <div class="report-label-row"><label for="reportDetails">REASON / WHAT HAPPENED <span>REQUIRED</span></label><small id="reportCharCount">0 / 1500</small></div>
-                <textarea id="reportDetails" name="details" rows="5" minlength="12" maxlength="1500" placeholder="Describe the steps, what you expected, and what happened instead…" required></textarea>
+                <div class="report-label-row"><label for="reportDetails">Apa yang terjadi <span>wajib</span></label><small id="reportCharCount">0 / 1500</small></div>
+                <textarea id="reportDetails" name="details" rows="5" minlength="12" maxlength="1500" placeholder="Langkah yang kamu lakukan, yang kamu harapkan, dan yang terjadi sebenarnya…" required></textarea>
               </div>
 
               <div class="report-field">
-                <label>SCREENSHOT <span>OPTIONAL</span></label>
+                <label for="reportImageInput">Tangkapan layar <span>opsional</span></label>
                 <label class="report-upload-zone" for="reportImageInput" id="reportUploadZone">
                   <input id="reportImageInput" type="file" accept="image/png,image/jpeg,image/webp" />
-                  <span class="report-upload-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg></span>
-                  <span class="report-upload-copy"><strong>Choose an image or take a screenshot</strong><small>PNG, JPG or WebP · maximum 1.5 MB</small></span>
-                  <span class="report-upload-action">BROWSE</span>
+                  <svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>
+                  <span class="report-upload-copy"><strong>Pilih gambar</strong><small>PNG, JPG, atau WebP, maksimal 1,5 MB</small></span>
                 </label>
                 <div class="report-file-preview" id="reportFilePreview" hidden>
-                  <img id="reportImagePreview" alt="Selected screenshot preview" />
-                  <div class="report-file-meta"><strong id="reportFileName">screenshot.png</strong><span>READY TO ATTACH</span></div>
-                  <button type="button" id="removeReportImage" aria-label="Remove screenshot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+                  <img id="reportImagePreview" alt="Pratinjau tangkapan layar" />
+                  <div class="report-file-meta"><strong id="reportFileName">screenshot.png</strong><span>Siap dilampirkan</span></div>
+                  <button type="button" id="removeReportImage" aria-label="Hapus tangkapan layar"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
                 </div>
               </div>
 
               <div class="report-honeypot" aria-hidden="true">
-                <label for="reportWebsite">Leave this field empty</label>
+                <label for="reportWebsite">Kosongkan kolom ini</label>
                 <input id="reportWebsite" name="website" type="text" tabindex="-1" autocomplete="off" />
               </div>
               <input id="reportStartedAt" type="hidden" />
 
-              <div class="report-privacy-note">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
-                <span>Your report and required contact email are sent privately to the TIKDOWN support inbox. Never include passwords or private account details.</span>
-              </div>
+              <p class="report-privacy-note"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Laporan dan email-mu dikirim pribadi ke kotak masuk dukungan Tikdown. Jangan sertakan kata sandi atau data akun pribadi.</span></p>
 
-              <button class="report-submit-button" id="submitReport" type="submit">
-                <span class="report-submit-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.2 18-3.9-7.9L2 9.2 21 3Z"/><path d="M21 3 9.9 13.1"/></svg></span>
-                <span class="report-submit-copy"><strong>Send report</strong><small>DELIVER TO TIKDOWN SUPPORT</small></span>
-                <span class="report-submit-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+              <button class="key key-primary key-wide report-submit-button" id="submitReport" type="submit">
+                <svg class="ic" aria-hidden="true"><use href="#i-send"/></svg>
+                <span class="report-submit-copy"><strong>Kirim laporan</strong><small>Ke dukungan Tikdown</small></span>
               </button>
               <p class="report-status" id="reportStatus" role="status" aria-live="polite" hidden></p>
             </form>
           </div>
         </div>
-        <div class="report-bottomline"><span>TIKDOWN / FEEDBACK SYSTEM</span><span>BUILT FOR BETTER DOWNLOADS</span></div>
       </section>
 
-      <div id="notice" class="notice" role="status" hidden></div>
       <footer class="footer">
-        <span>© 2026 TIKDOWN / CFSTUDIO</span>
-        <span>MADE FOR YOUR OWN MEDIA</span>
-        <a href="https://github.com/CFSTUDIO-project/Tiktok-dowlonder-" target="_blank" rel="noreferrer">SOURCE CODE ↗</a>
+        <span>© 2026 Tikdown / CFSTUDIO</span>
+        <span>Untuk media milikmu atau yang kamu punya izinnya.</span>
+        <a href="https://github.com/CFSTUDIO-project/Tiktok-dowlonder-" target="_blank" rel="noreferrer">Kode sumber <svg class="ic" aria-hidden="true"><use href="#i-out"/></svg></a>
       </footer>
     </main>
+
+    <dialog id="studio" class="studio" aria-labelledby="studioTitle">
+      <div class="studio-shell">
+        <header class="studio-head">
+          <h2 id="studioTitle"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg> Studio lirik</h2>
+          <button class="icon-button" id="studioClose" type="button" aria-label="Tutup studio"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </header>
+
+        <div class="studio-grid">
+          <section class="studio-preview" aria-label="Pratinjau">
+            <div class="canvas-wrap" id="canvasWrap"><canvas id="lyricCanvas" width="540" height="960"></canvas></div>
+            <div class="transport">
+              <button class="key key-small key-round" id="studioPlay" type="button" aria-label="Putar"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></button>
+              <input id="studioSeek" type="range" min="0" max="1000" value="0" aria-label="Posisi lagu" />
+              <output id="studioClock">0:00.0 / 0:00.0</output>
+            </div>
+            <div class="look">
+              <label>Tema <select id="studioTheme"></select></label>
+              <label>Bentuk <select id="studioRatio"></select></label>
+            </div>
+            <video id="studioMedia" class="offscreen-media" playsinline preload="auto"></video>
+          </section>
+
+          <section class="studio-work" aria-label="Pengaturan">
+            <div class="step" id="studioSource">
+              <h3>1. Pilih suara</h3>
+              <div class="source-row">
+                <button class="key key-ghost key-wide" id="studioUseCurrent" type="button" disabled><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg><span>Pakai video yang sedang dibuka</span></button>
+                <label class="key key-ghost key-wide file-pick" for="studioFile"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg><span>Pilih file audio atau video</span></label>
+                <input id="studioFile" type="file" accept="audio/*,video/*" class="sr-only" />
+              </div>
+              <p class="picked" id="studioPicked" hidden></p>
+            </div>
+
+            <div class="step" id="studioLyrics">
+              <h3>2. Ambil liriknya</h3>
+              <div class="tabs tabs-3" role="tablist" aria-label="Sumber lirik">
+                <button class="tab" role="tab" id="src-tab-song" aria-controls="src-panel-song" aria-selected="true" type="button">Cari lagu</button>
+                <button class="tab" role="tab" id="src-tab-auto" aria-controls="src-panel-auto" aria-selected="false" tabindex="-1" type="button">Dengar otomatis</button>
+                <button class="tab" role="tab" id="src-tab-type" aria-controls="src-panel-type" aria-selected="false" tabindex="-1" type="button">Ketik sendiri</button>
+              </div>
+
+              <div class="tabpanel" role="tabpanel" id="src-panel-song" aria-labelledby="src-tab-song">
+                <form id="songForm" class="song-search" role="search">
+                  <label class="sr-only" for="songQuery">Judul lagu, artis, atau link Spotify</label>
+                  <input id="songQuery" type="text" autocomplete="off" enterkeyhint="search" placeholder="Judul lagu, artis, atau link Spotify" />
+                  <button class="key key-small key-primary" id="songSearch" type="submit">Cari</button>
+                </form>
+                <p class="hint" id="songStatus" role="status">Liriknya sudah punya waktu. Cari lagunya, pilih, lalu sejajarkan dengan klipmu.</p>
+                <ul class="songs" id="songResults"></ul>
+
+                <div class="chosen" id="songChosen" hidden>
+                  <div class="chosen-head">
+                    <span class="vinyl" aria-hidden="true"></span>
+                    <div><strong id="chosenTitle"></strong><small id="chosenArtist"></small></div>
+                  </div>
+                  <p class="verdict" id="alignStatus" data-tone="unknown"></p>
+                  <div class="actions">
+                    <button class="key key-lyrics key-small" id="autoAlign" type="button"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span>Sejajarkan otomatis</span></button>
+                    <button class="key key-ghost key-small" id="alignAlt" type="button" hidden>Coba bagian lain</button>
+                    <button class="key key-ghost key-small" id="fromStart" type="button">Mulai dari awal lagu</button>
+                  </div>
+                  <p class="hint" id="alignHint"></p>
+                  <ol class="song-lines" id="songLines" aria-label="Semua baris lagu. Ketuk yang sedang terdengar."></ol>
+                </div>
+                <p class="hint">Lirik dari <a href="https://lrclib.net" target="_blank" rel="noreferrer">LRCLIB</a>, gratis tanpa akun. Liriknya milik pemegang hak cipta masing-masing.</p>
+              </div>
+
+              <div class="tabpanel" role="tabpanel" id="src-panel-auto" aria-labelledby="src-tab-auto" hidden>
+                <fieldset class="choices engines">
+                  <legend class="sr-only">Mesin pendengar</legend>
+                  <label class="choice"><input type="radio" name="engine" value="cloud" /><span class="choice-body"><strong>Cloud</strong><small id="cloudNote">lebih akurat dan cepat, bahasa terdeteksi sendiri</small></span></label>
+                  <label class="choice"><input type="radio" name="engine" value="device" checked /><span class="choice-body"><strong>Di perangkat</strong><small>gratis tanpa batas, audio tidak keluar dari HP</small></span></label>
+                </fieldset>
+                <div class="pair">
+                  <label>Bahasa <select id="studioLanguage"></select></label>
+                  <label id="modelBox">Model <select id="studioModel">
+                    <option value="tiny">Tiny, cepat (±40 MB)</option>
+                    <option value="base" selected>Base, seimbang (±80 MB)</option>
+                    <option value="small">Small, paling akurat (±250 MB)</option>
+                  </select></label>
+                </div>
+                <button class="key key-lyrics key-wide" id="studioGenerate" type="button" disabled><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span>Buat lirik otomatis</span></button>
+                <p class="hint" id="studioHint">Pilih suara dulu.</p>
+              </div>
+
+              <div class="tabpanel" role="tabpanel" id="src-panel-type" aria-labelledby="src-tab-type" hidden>
+                <label class="sr-only" for="manualText">Lirik</label>
+                <textarea id="manualText" rows="7" placeholder="Satu baris lirik per baris. Teks LRC dengan [menit:detik] juga boleh."></textarea>
+                <button class="key key-ghost key-wide" id="manualApply" type="button" disabled>Pakai lirik ini</button>
+              </div>
+            </div>
+
+            <div class="step" id="studioEditor" hidden>
+              <h3>3. Rapikan</h3>
+              <label class="switch" id="moveAllRow" hidden><input type="checkbox" id="moveAll" checked /><span>Geser semua baris sekaligus <small>ketuk jam satu baris, yang lain ikut</small></span></label>
+              <div class="editor-tools">
+                <button class="mini" id="shiftBack" type="button">−0,2 dtk</button>
+                <button class="mini" id="shiftForward" type="button">+0,2 dtk</button>
+                <button class="mini" id="addLine" type="button"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Baris</span></button>
+              </div>
+              <ol class="lines" id="lineList"></ol>
+              <p class="hint">Putar sampai baris mulai dinyanyikan, lalu ketuk jam baris itu.</p>
+
+              <h3>4. Simpan</h3>
+              <div class="look">
+              <label>Judul di video <input id="trackTitle" type="text" maxlength="60" autocomplete="off" /></label>
+              <label>Artis <input id="trackArtist" type="text" maxlength="60" autocomplete="off" /></label>
+              </div>
+              <div class="actions export">
+                <button class="key key-primary" id="exportVideo" type="button"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg><span>Ekspor video</span></button>
+                <button class="key key-ghost" id="exportSrt" type="button">SRT</button>
+                <button class="key key-ghost" id="exportLrc" type="button">LRC</button>
+                <button class="key key-ghost" id="exportTxt" type="button">TXT</button>
+              </div>
+              <p class="hint">Videonya direkam sambil diputar, jadi butuh waktu sepanjang lagunya. Biarkan layar menyala.</p>
+            </div>
+          </section>
+        </div>
+        <div class="studio-status" id="studioStatus" hidden role="status" aria-live="polite">
+          <div class="status-row"><strong></strong><button class="mini" id="studioCancel" type="button">Batalkan</button></div>
+          <small></small>
+          <div class="meter"><span></span></div>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="dock" id="progressDock" role="status" aria-live="polite" hidden>
+      <div class="dock-row"><strong>Memproses</strong><b></b></div>
+      <div class="meter"><span></span></div>
+      <small></small>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
     <script type="module" src="/src/main.js"></script>
     <script defer src="/report-form.js"></script>

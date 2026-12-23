@@ -46,7 +46,7 @@ function createActionToken(payload, secret) {
 function validateImage(image) {
   if (!image) return null;
   if (typeof image !== "object" || typeof image.base64 !== "string") {
-    throw new Error("Image attachment is invalid.");
+    throw new Error("Lampiran gambar tidak valid.");
   }
   const mime = String(image.contentType || "").toLowerCase();
   const mimeExtensions = {
@@ -54,14 +54,14 @@ function validateImage(image) {
     "image/png": "png",
     "image/webp": "webp"
   };
-  if (!mimeExtensions[mime]) throw new Error("Only PNG, JPG, and WebP screenshots are supported.");
+  if (!mimeExtensions[mime]) throw new Error("Hanya gambar PNG, JPG, dan WebP yang bisa dilampirkan.");
 
   const encoded = image.base64;
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length > Math.ceil(MAX_IMAGE_BYTES * 4 / 3) + 8) {
-    throw new Error("Image attachment is too large or invalid.");
+    throw new Error("Lampiran gambar terlalu besar atau tidak valid.");
   }
   const buffer = Buffer.from(encoded, "base64");
-  if (!buffer.length || buffer.length > MAX_IMAGE_BYTES) throw new Error("Image attachment is larger than 1.5 MB.");
+  if (!buffer.length || buffer.length > MAX_IMAGE_BYTES) throw new Error("Lampiran gambar lebih besar dari 1,5 MB.");
 
   const isPng = mime === "image/png" && buffer.length >= 8 &&
     buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
@@ -69,7 +69,7 @@ function validateImage(image) {
     buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
   const isWebp = mime === "image/webp" && buffer.length >= 12 &&
     buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP";
-  if (!isPng && !isJpeg && !isWebp) throw new Error("The screenshot file does not match its image format.");
+  if (!isPng && !isJpeg && !isWebp) throw new Error("Isi file tidak cocok dengan format gambarnya.");
 
   return {
     content: encoded,
@@ -131,7 +131,7 @@ export default async function handler(req, res) {
 
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
-    return json(res, 405, { ok: false, error: "Method not allowed." });
+    return json(res, 405, { ok: false, error: "Metode tidak diizinkan." });
   }
 
   const origin = req.headers.origin;
@@ -141,24 +141,24 @@ export default async function handler(req, res) {
     try {
       const originHost = new URL(origin).host.toLowerCase();
       if (requestHost && originHost !== requestHost) {
-        return json(res, 403, { ok: false, error: "Request origin is not allowed." });
+        return json(res, 403, { ok: false, error: "Permintaan dari situs lain tidak diizinkan." });
       }
     } catch {
-      return json(res, 403, { ok: false, error: "Request origin is invalid." });
+      return json(res, 403, { ok: false, error: "Asal permintaan tidak valid." });
     }
   }
 
   const rawBody = typeof req.body === "string" ? req.body : JSON.stringify(req.body ?? {});
   if (Buffer.byteLength(rawBody, "utf8") > MAX_BODY_BYTES) {
-    return json(res, 413, { ok: false, error: "The report is too large. Reduce the screenshot size." });
+    return json(res, 413, { ok: false, error: "Laporan terlalu besar. Kecilkan tangkapan layarnya." });
   }
 
   let body = req.body;
   if (typeof body === "string") {
     try { body = JSON.parse(body); }
-    catch { return json(res, 400, { ok: false, error: "Invalid report data." }); }
+    catch { return json(res, 400, { ok: false, error: "Data laporan tidak valid." }); }
   }
-  if (!body || typeof body !== "object") return json(res, 400, { ok: false, error: "Invalid report data." });
+  if (!body || typeof body !== "object") return json(res, 400, { ok: false, error: "Data laporan tidak valid." });
 
   // Quietly ignore automated submissions that fill the hidden field.
   if (cleanText(body.website, 180)) return json(res, 200, { ok: true });
@@ -166,7 +166,7 @@ export default async function handler(req, res) {
   const startedAt = Number(body.startedAt);
   const elapsed = Date.now() - startedAt;
   if (!Number.isFinite(startedAt) || elapsed < 1800 || elapsed > 12 * 60 * 60 * 1000) {
-    return json(res, 400, { ok: false, error: "Please reopen the report form and try again." });
+    return json(res, 400, { ok: false, error: "Buka ulang halaman laporan lalu coba lagi." });
   }
 
   const name = cleanText(body.name, 60);
@@ -176,10 +176,10 @@ export default async function handler(req, res) {
   const page = cleanText(body.page, 160);
   const userAgent = cleanText(body.userAgent, 240);
 
-  if (name.length < 2) return json(res, 400, { ok: false, error: "Please enter your name or username." });
-  if (!validEmail(email)) return json(res, 400, { ok: false, error: "Please enter a valid contact email address. It is required for report updates." });
-  if (!ALLOWED_CATEGORIES.has(category)) return json(res, 400, { ok: false, error: "Please choose a valid issue category." });
-  if (details.length < 12) return json(res, 400, { ok: false, error: "Please describe the issue in at least 12 characters." });
+  if (name.length < 2) return json(res, 400, { ok: false, error: "Isi nama atau username dulu." });
+  if (!validEmail(email)) return json(res, 400, { ok: false, error: "Isi alamat email yang benar. Dipakai untuk mengabari tindak lanjut." });
+  if (!ALLOWED_CATEGORIES.has(category)) return json(res, 400, { ok: false, error: "Pilih jenis masalah yang tersedia." });
+  if (details.length < 12) return json(res, 400, { ok: false, error: "Jelaskan masalahnya, minimal 12 karakter." });
 
   let attachment;
   try { attachment = validateImage(body.image); }
@@ -193,12 +193,12 @@ export default async function handler(req, res) {
     return json(res, 503, {
       ok: false,
       code: "REPORT_EMAIL_NOT_CONFIGURED",
-      error: "Report email delivery is not configured."
+      error: "Email laporan belum diatur."
     });
   }
 
   const allowed = await checkRateLimit(req);
-  if (!allowed) return json(res, 429, { ok: false, error: "Too many reports. Please try again in 15 minutes." });
+  if (!allowed) return json(res, 429, { ok: false, error: "Terlalu banyak laporan. Coba lagi 15 menit lagi." });
 
   const submittedAt = new Date().toISOString();
   const reportId = randomUUID();

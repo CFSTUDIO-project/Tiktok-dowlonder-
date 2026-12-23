@@ -1,23 +1,12 @@
-const MEDIA_HOSTS = [
-  "tikwm.com",
-  "tiktokcdn.com",
-  "tiktokcdn-us.com",
-  "tiktokcdn-eu.com",
-  "tiktokcdn.net",
-  "tokcdn.com",
-  "tiktokv.com",
-  "byteoversea.com",
-  "ibytedtos.com",
-  "ibyteimg.com",
-  "byteimg.com"
-];
+import { isSameSite } from "./_guard.js";
+import { MEDIA_DOMAINS } from "./_tikwm.js";
 
 function isAllowedMediaUrl(value) {
   try {
     const parsed = new URL(value);
     if (parsed.protocol !== "https:") return false;
     const host = parsed.hostname.toLowerCase();
-    return MEDIA_HOSTS.some(domain => host === domain || host.endsWith("." + domain));
+    return MEDIA_DOMAINS.some(domain => host === domain || host.endsWith("." + domain));
   } catch {
     return false;
   }
@@ -52,7 +41,11 @@ export default async function handler(req, res) {
 
   if (req.method !== "GET" && req.method !== "HEAD") {
     res.setHeader("Allow", "GET, HEAD");
-    return res.status(405).end("Method not allowed");
+    return res.status(405).end("Metode tidak diizinkan.");
+  }
+  // Stops other websites from hot-linking this proxy through their visitors' browsers.
+  if (!isSameSite(req)) {
+    return res.status(403).json({ ok: false, code: "FORBIDDEN_ORIGIN", error: "Permintaan dari situs lain tidak diizinkan." });
   }
 
   const remoteUrl = typeof req.query?.url === "string" ? req.query.url : "";
